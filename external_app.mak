@@ -53,7 +53,7 @@ else
     CC = gcc
     CXX = g++
     GDB = gdb --args
-		SIMULATOR_FILENAME := ../epsilon.bin
+		SIMULATOR_FILENAME := ./epsilon.bin
 
   LINK_GC = 0
   LTO = 0
