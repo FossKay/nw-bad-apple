@@ -9,21 +9,7 @@ ifeq ("$(origin V)", "command line")
   endif
 endif
 
-# Host detection
-ifndef HOST
-  ifeq ($(OS),Windows_NT)
-    HOST = windows
-  else
-    uname_s := $(shell uname -s)
-    ifeq ($(uname_s),Darwin)
-      HOST = macos
-    else ifeq ($(uname_s),Linux)
-      HOST = linux
-    else
-#       $(error Your OS wasn't recognized, please manually define HOST. For instance, 'make HOST=windows' 'make HOST=linux' 'make HOST=macos')
-    endif
-  endif
-endif
+HOST = linux
 
 # Providing PLATFORM=simulator will automatically select the host platform.
 ifneq ($(filter simulator host,$(PLATFORM)),)
@@ -77,11 +63,11 @@ LDFLAGS = $(shell $(NWLINK) eadk-ldflags-$(PLATFORM_CATEGORY))
 CXXFLAGS = $(CFLAGS) -std=c++11 -fno-exceptions -Wno-nullability-completeness -Wall -ggdb
 
 ifeq ($(PLATFORM),device)
-  CXXFLAGS += -Ofast # -Osize
+  CXXFLAGS += -Osize
   LDFLAGS += --specs=nano.specs
   # LDFLAGS += --specs=nosys.specs # Alternatively, use full-fledged newlib
 else
-  CXXFLAGS += -Ofast -g # -O0 -g
+  CXXFLAGS += -Osize -g
   LDFLAGS += $(LD_DYNAMIC_LOOKUP_FLAG)
 
   # NON-WEB ASSUMPTION

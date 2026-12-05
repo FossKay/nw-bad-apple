@@ -1,4 +1,9 @@
-#include "eadk.h"
+#if PLATFORM_DEVICE
+  #include "eadk_device.h"
+#endif
+#if !PLATFORM_DEVICE
+  #include "eadk_simulator.h"
+#endif
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -10,6 +15,7 @@
 #define HEIGHT 240
 #define FRAME_INTERVAL 67 // 15FPS
 #define FRAMES 3286       // 6572 / 2
+#define SCREEN_SIZE WIDTH*HEIGHT // 76800
 
 const char eadk_app_name[]
 #if PLATFORM_DEVICE
@@ -29,13 +35,14 @@ struct huffman {
 }; // TODO: bit-pack
 	
 unsigned int read_index; // which byte of input are we reading
-uint8_t bit_index; // which bit are we reading
-uint16_t frame_index; // which frame we're on
-uint32_t pixel_index; // which pixel we're on, within a frame
-eadk_color_t* pixels; // pointer to allocated pixel data space
-eadk_rect_t screen;
-uint8_t prefix_len; // current length of matched prefix
-uint32_t prefix; // current matched prefix
+uint8_t bit_index;       // which bit are we reading
+uint16_t frame_index;    // which frame we're on
+uint32_t pixel_index;    // which pixel we're on, within a frame
+eadk_color_t* pixels;    // pointer to allocated pixel data space
+eadk_rect_t screen1;     // upper half
+eadk_rect_t screen2;     // lower half
+uint8_t prefix_len;      // current length of matched prefix
+uint32_t prefix;         // current matched prefix
 
 #include "huff.h"
 //struct huffman codes[...] = { ... };
@@ -59,7 +66,7 @@ const struct huffman* find_code() {
   const struct huffman* result;
   for (size_t i=0;i<(sizeof codes/sizeof codes[0]);i++) {
     // because codes are max 21 bits long
-    // btw, crazy bitwise arithmetic
+    // btw, not crazy bitwise arithmetic :(
     uint32_t payload = codes[i].code & ((1 << prefix_len) - 1);
     if (payload == prefix) {
       // found a match!
@@ -98,18 +105,24 @@ int draw_block() {
 	// first bit = top left pixel
   eadk_color_t color = get_bit() * 0xFFFF;
 
-	while (pixel_index < WIDTH*HEIGHT) {
+	while (pixel_index < SCREEN_SIZE) {
     const struct huffman* code = get_code();
     uint32_t block_length = code->stripe_length;
+    uint32_t new_pixel_index = pixel_index + block_length;
     size_t block_size = block_length * sizeof(eadk_color_t);
 
-    memset(pixels + pixel_index, color, block_size);
+    if (pixel_index < SCREEN_SIZE/2) {
+      if (new_pixel_index >= SCREEN_SIZE/2) {
+        memset(pixels + pixel_index, color, SCREEN_SIZE/2 - );
+        
+      }
+    }
 
     pixel_index += block_length;
     color ^= 0xFFFF;
   }
 
-  if (pixel_index != WIDTH*HEIGHT) {
+  if (pixel_index != SCREEN_SIZE) {
     return 1;
   }
 
@@ -122,15 +135,18 @@ int draw_block() {
 }
 
 int main(int argc, char* argv[]) {
-  //eadk_timing_msleep(3000); // useful for syncing video
+  eadk_timing_msleep(3000); // useful for syncing video / testing
 
   pixel_index = 0;
 	frame_index = 0;
 	read_index = 0;
 
   // define screen region and allocate space for pixel data
-	screen = (eadk_rect_t){0, 0, WIDTH, HEIGHT};
- 	pixels = (eadk_color_t*)malloc(WIDTH * HEIGHT * sizeof(eadk_color_t));
+  // apps have access to ONLY 150KB OF HEAP (what?!)
+  // we need to handle screen drawing in two steps
+	screen1 = (eadk_rect_t){0, 0,        WIDTH, HEIGHT/2};
+	screen2 = (eadk_rect_t){0, HEIGHT/2, WIDTH, HEIGHT/2};
+ 	pixels = (eadk_color_t*)malloc(SCREEN_SIZE / 2 * sizeof(eadk_color_t));
  	
  	if (pixels == NULL) {
     return 1;
