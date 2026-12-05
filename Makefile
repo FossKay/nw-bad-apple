@@ -6,7 +6,7 @@ OUTPUT_DIR = output
 EXTERNAL_DATA = src/old/bad_apple_big.rle
 
 SOURCES = $(addprefix src/,\
-  main.c \
+  old_main.c \
 )
 
 include ./external_app.mak

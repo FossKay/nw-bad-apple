@@ -135,6 +135,7 @@ fn main() {
     let mut estimate = frames.len();
 
     let mut hufftxt = String::new();
+    let mut huffhtxt = format!("struct huffman codes[{}] = {{\n", huff.len());
     for (k, v) in &huff {
         let bit_str: String = v.iter().map(|x| match x {
             0 => "0",
@@ -142,10 +143,14 @@ fn main() {
             _ => unreachable!()
         }).collect();
         hufftxt.push_str(&format!("{k} {bit_str}\n"));
+        huffhtxt.push_str(&format!("  {{ {k}, 0b{bit_str} }},\n"));
         estimate += v.len() * map[k] as usize;
     }
+    huffhtxt.push_str("};");
     let mut huffout = std::fs::File::create("huff.txt").unwrap();
     huffout.write_all(hufftxt.as_bytes()).unwrap();
+    let mut huffhout = std::fs::File::create("huff.h").unwrap();
+    huffhout.write_all(huffhtxt.as_bytes()).unwrap();
     println!("Estimated bit length: {estimate}");
     //println!("{:?}", huff);
     
