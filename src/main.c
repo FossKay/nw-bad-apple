@@ -116,30 +116,37 @@ int draw_block() {
       if (new_pixel_index >= HALF_SCREEN) {
         // write color until half of screen
         memset(
+          // write from the current pixel pos
           pixels + pixel_index,
           color,
+          // ...to the half of the screen
           (HALF_SCREEN - pixel_index) * (sizeof (eadk_color_t))
         );
-        // we finished writing on the first half of the screen; we need to update it
-        eadk_display_push_rect(screen1, pixels);
-        // write the color strip that overflows on the over the 2nd half of the screen
         // we reuse the same buffer (we're short on ram)
+        eadk_display_push_rect(screen1, pixels);
+        // translating everything by -HALF_SCREEN
         memset(
-          pixels + HALF_SCREEN,
+          // write from the half
+          pixels,
           color,
-          (block_length - HALF_SCREEN) * (sizeof (eadk_color_t))
+          // ...to the new pixel index
+          (new_pixel_index - HALF_SCREEN) * (sizeof (eadk_color_t))
         );
       } else {
         // we write only inside of the 1st half
         memset(
+          // write from the current pixel pos
           pixels + pixel_index,
           color,
+          // ...to the next one
           block_length * (sizeof (eadk_color_t))
         );
       }
     } else {
       // we write only inside of the 2nd half
+      // translating everything by -HALF_SCREEN
       memset(
+        // write from the current pixel pos (translate)
         pixels + pixel_index - HALF_SCREEN,
         color,
         block_length * (sizeof (eadk_color_t))
