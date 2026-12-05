@@ -4,6 +4,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <stdbool.h>
+#include <unistd.h>
 
 #define WIDTH 320
 #define HEIGHT 240
@@ -29,13 +30,14 @@ struct huffman {
 	
 unsigned int read_index; // which byte of input are we reading
 uint8_t bit_index; // which bit are we reading
-unsigned int frame_index; // which frame we're on
-unsigned int pixel_index; // which pixel we're on, within a frame
+uint16_t frame_index; // which frame we're on
+uint32_t pixel_index; // which pixel we're on, within a frame
 eadk_color_t* pixels; // pointer to allocated pixel data space
 eadk_rect_t screen;
 size_t screen_size;
 uint8_t prefix_len; // current length of matched prefix
 uint32_t prefix; // current matched prefix
+uint8_t bin_data[2207021];
 
 #include "huff.h"
 //struct huffman codes[...] = { ... };
@@ -103,28 +105,23 @@ int draw_block() {
     uint32_t block_length = code->stripe_length;
     size_t block_size = block_length * sizeof(eadk_color_t);
 
-    // Set [block_size] bytes from [pixels + pixel_index] to [color]
     memset(pixels + pixel_index, color, block_size);
 
     pixel_index += block_length;
     color = color ^ 0xFFFF;
   }
 
-  if (pixel_index != WIDTH*HEIGHT) {
-    return 1;
-  }
-
   frame_index++;
   eadk_display_push_rect(screen, pixels);
   
   pixel_index = 0;
-  eadk_timing_msleep(FRAME_INTERVAL);
-
-  return 0;
+  eadk_timing_msleep(FRAME_INTERVAL); //usleep(FRAME_INTERVAL * 1000); // micro seconds
+ 
+  return 0;           
 }
 
 int main(int argc, char* argv[]) {
-	pixel_index = 0;
+  pixel_index = 0;
 	frame_index = 0;
 	read_index = 0;
 
@@ -150,4 +147,3 @@ int main(int argc, char* argv[]) {
     };
 	}
 }
-
