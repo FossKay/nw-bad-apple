@@ -107,7 +107,7 @@ int draw_block() {
     memset(pixels + pixel_index, color, block_size);
 
     pixel_index += block_length;
-    color = !color;
+    color = color ^ 0xFFFF;
   }
 
   if (pixel_index != WIDTH*HEIGHT) {
