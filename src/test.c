@@ -43,6 +43,7 @@ uint8_t bin_data[2207021];
 //struct huffman codes[...] = { ... };
 
 uint8_t get_bit() {
+  //eadk_external_data[...]
   uint8_t byte = bin_data[read_index];
   // should we store 7-bit in the `bit` var?
   uint8_t bit = (byte & (1 << (7-bit_index))) >> (7-bit_index);
@@ -110,16 +111,21 @@ int draw_block() {
     memset(pixels + pixel_index, color, block_size);
 
     pixel_index += block_length;
-    color = !color;
+    color ^= 0xFFFF;
     //printf("Pixel index: %d\n", pixel_index);
   }
 
   printf("=== FRAME %d ===\n", frame_index);
 
+  if (pixel_index != WIDTH*HEIGHT) {
+    return 1;
+  }
+
   frame_index++;
   //eadk_display_push_rect(screen, pixels);
   
   pixel_index = 0;
+  //eadk_timing_msleep(FRAME_INTERVAL);
   //usleep(FRAME_INTERVAL * 1000); // micro seconds
  
   return 0;           

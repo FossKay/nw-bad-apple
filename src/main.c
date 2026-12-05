@@ -8,7 +8,7 @@
 
 #define WIDTH 320
 #define HEIGHT 240
-#define FRAME_INTERVAL 66 // 15FPS
+#define FRAME_INTERVAL 67 // 15FPS
 #define FRAMES 3286       // 6572 / 2
 
 const char eadk_app_name[]
@@ -34,10 +34,8 @@ uint16_t frame_index; // which frame we're on
 uint32_t pixel_index; // which pixel we're on, within a frame
 eadk_color_t* pixels; // pointer to allocated pixel data space
 eadk_rect_t screen;
-size_t screen_size;
 uint8_t prefix_len; // current length of matched prefix
 uint32_t prefix; // current matched prefix
-uint8_t bin_data[2207021];
 
 #include "huff.h"
 //struct huffman codes[...] = { ... };
@@ -108,19 +106,24 @@ int draw_block() {
     memset(pixels + pixel_index, color, block_size);
 
     pixel_index += block_length;
-    color = color ^ 0xFFFF;
+    color ^= 0xFFFF;
+  }
+
+  if (pixel_index != WIDTH*HEIGHT) {
+    return 1;
   }
 
   frame_index++;
   eadk_display_push_rect(screen, pixels);
   
   pixel_index = 0;
-  eadk_timing_msleep(FRAME_INTERVAL); //usleep(FRAME_INTERVAL * 1000); // micro seconds
- 
+
   return 0;           
 }
 
 int main(int argc, char* argv[]) {
+  //eadk_timing_msleep(3000); // useful for syncing video
+
   pixel_index = 0;
 	frame_index = 0;
 	read_index = 0;
@@ -135,6 +138,10 @@ int main(int argc, char* argv[]) {
  	
   // iterate over each byte from input
 	while (frame_index < 3286) {
+    // frame limiter
+    // https://nwagyu.org/reference/tutorial/8-frame-limiter.html#numworks-c-implementation
+    uint64_t timer = eadk_timing_millis();
+
     // handle back navigation
 		eadk_keyboard_state_t keyboard = eadk_keyboard_scan();
     if (eadk_keyboard_key_down(keyboard, eadk_key_back)) {
@@ -145,5 +152,16 @@ int main(int argc, char* argv[]) {
 		if (draw_block() != 0) {
       return 1;
     };
+    
+    uint64_t frame_duration = eadk_timing_millis() - timer;
+    uint32_t sleep_time = FRAME_INTERVAL - frame_duration;
+
+    // prevent overflow if frame_duration is higher than FRAME_INTERVAL
+    if (sleep_time > FRAME_INTERVAL) {
+      sleep_time = 0;
+    }
+
+    eadk_timing_msleep(sleep_time);
 	}
 }
+

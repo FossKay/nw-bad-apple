@@ -3,7 +3,7 @@ APP_ICON = src/icon.png
 
 OUTPUT_DIR = output
 
-EXTERNAL_DATA = src/old/bad_apple_big.rle
+EXTERNAL_DATA = src/data.rle
 
 SOURCES = $(addprefix src/,\
   main.c \

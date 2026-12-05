@@ -77,11 +77,11 @@ LDFLAGS = $(shell $(NWLINK) eadk-ldflags-$(PLATFORM_CATEGORY))
 CXXFLAGS = $(CFLAGS) -std=c++11 -fno-exceptions -Wno-nullability-completeness -Wall -ggdb
 
 ifeq ($(PLATFORM),device)
-  CXXFLAGS += -Os
+  CXXFLAGS += -Ofast # -Osize
   LDFLAGS += --specs=nano.specs
   # LDFLAGS += --specs=nosys.specs # Alternatively, use full-fledged newlib
 else
-  CXXFLAGS += -O0 -g
+  CXXFLAGS += -Ofast -g # -O0 -g
   LDFLAGS += $(LD_DYNAMIC_LOOKUP_FLAG)
 
   # NON-WEB ASSUMPTION
