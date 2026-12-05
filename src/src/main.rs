@@ -33,10 +33,7 @@ struct Node {
 impl PartialOrd for Node {
     fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
         Some(
-            self.count
-                .cmp(&other.count)
-                .then_with(|| self.pos.cmp(&other.pos))
-            // needs to be strict ordering
+            self.cmp(other)
         )
     }
 }
@@ -146,8 +143,9 @@ fn main() {
         }).collect();
         hufftxt.push_str(&format!("{k} {bit_str}\n"));
         huffhtxt.push_str(&format!(
-            "  {{ {k}, 0b{} }},\n",
-            (bit_str.clone() + &"0".repeat(32 - bit_str.len())).chars().rev().collect::<String>()
+            "  {{ {k}, 0b{}, {} }},\n",
+            (bit_str.clone() + &"0".repeat(32 - bit_str.len())).chars().rev().collect::<String>(),
+            bit_str.len(),
         ));
         estimate += v.len() * map[k] as usize;
     }

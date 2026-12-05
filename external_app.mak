@@ -2,30 +2,6 @@
 Q ?= @
 PLATFORM ?= simulator
 
-# Verbose
-ifeq ("$(origin V)", "command line")
-  ifeq ($(V),1)
-    Q=
-  endif
-endif
-
-HOST = linux
-
-# Providing PLATFORM=simulator will automatically select the host platform.
-ifneq ($(filter simulator host,$(PLATFORM)),)
-  override PLATFORM := $(HOST)
-endif
-
-ifeq ($(PLATFORM),device)
-  PLATFORM_CATEGORY = device
-else ifeq ($(PLATFORM),web)
-  PLATFORM_CATEGORY = web
-else
-  PLATFORM_CATEGORY = simulator
-endif
-
-SIMULATORS_DIR = .
-
 ifeq ($(PLATFORM),device)
   CC = arm-none-eabi-gcc
   CXX = arm-none-eabi-g++
@@ -35,11 +11,10 @@ else
   LIBS =
   LD_DYNAMIC_LOOKUP_FLAG = -Wl,-undefined,dynamic_lookup
 
-  # LINUX ASSUMPTION
-    CC = gcc
-    CXX = g++
-    GDB = gdb --args
-		SIMULATOR_FILENAME := ./epsilon.bin
+	CC = gcc
+	CXX = g++
+	GDB = gdb --args
+	SIMULATOR_FILENAME := ./epsilon.bin
 
   LINK_GC = 0
   LTO = 0
@@ -54,23 +29,16 @@ define object_for
 endef
 
 
-CFLAGS = $(shell $(NWLINK) eadk-cflags-$(PLATFORM_CATEGORY)) -MMD -MP
-
-# NON-WEB ASSUMPTION
-LDFLAGS = $(shell $(NWLINK) eadk-ldflags-$(PLATFORM_CATEGORY))
-
-
-CXXFLAGS = $(CFLAGS) -std=c++11 -fno-exceptions -Wno-nullability-completeness -Wall -ggdb
+CFLAGS = $(shell $(NWLINK) eadk-cflags-$(PLATFORM)) -MMD -MP
+LDFLAGS = $(shell $(NWLINK) eadk-ldflags-$(PLATFORM))
 
 ifeq ($(PLATFORM),device)
-  CXXFLAGS += -Ofast # -Osize
+  CXXFLAGS += -Ofast -mcpu=cortex-m7 # -Osize
   LDFLAGS += --specs=nano.specs
   # LDFLAGS += --specs=nosys.specs # Alternatively, use full-fledged newlib
 else
   CXXFLAGS += -Osize -g
   LDFLAGS += $(LD_DYNAMIC_LOOKUP_FLAG)
-
-  # NON-WEB ASSUMPTION
 endif
 
 ifeq ($(LINK_GC),1)
@@ -80,9 +48,7 @@ ifeq ($(LINK_GC),1)
 endif
 
 ifeq ($(LTO),1)
-  CXXFLAGS += -flto -fno-fat-lto-objects
-  CXXFLAGS += -fwhole-program
-  CXXFLAGS += -fvisibility=internal
+  CFLAGS += -flto -fno-fat-lto-objects -fwhole-program -fvisibility=internal
   LDFLAGS += -flinker-output=nolto-rel
 endif
 
@@ -90,8 +56,6 @@ endif
 ifdef EXTERNAL_DATA
   ifeq ($(PLATFORM),device)
     EXTERNAL_DATA_INPUT = --external-data $(EXTERNAL_DATA)
-# NON-WEB ASSUMPTION
-
   else
     EXTERNAL_DATA_INPUT = --nwb-external-data $(EXTERNAL_DATA)
   endif
@@ -120,14 +84,12 @@ $(BUILD_DIR)/%.elf: $(BUILD_DIR)/%.nwa $(EXTERNAL_DATA)
 
 $(BUILD_DIR)/$(APP_NAME).nwa: $(call object_for,$(SOURCES)) $(BUILD_DIR)/icon.o
 	@echo "LD      $@"
-	$(Q) $(CC) $(CXXFLAGS) $(LDFLAGS) $^ -o $@
+	$(Q) $(CC) $(CFLAGS) $(LDFLAGS) $^ -o $@
 
 else
 
 .PHONY: build
 build: $(BUILD_DIR)/$(APP_NAME).nwb
-
-# MASSIVE LINUX ASSUMPTION
 
 $(BUILD_DIR)/$(APP_NAME).nwb: $(call object_for,$(SOURCES)) $(LIBS)
 	@echo "LD      $@"
@@ -143,15 +105,10 @@ debug: $(BUILD_DIR)/$(APP_NAME).nwb $(EXTERNAL_DATA)
 	@echo "DEBUG   $<"
 	$(Q) $(GDB) $(SIMULATOR) --nwb $< $(EXTERNAL_DATA_INPUT)
 
-
 endif
 
 DEPS:=$(subst .o,.d,$(call object_for, $(SOURCES)))
 -include $(DEPS)
-
-$(addprefix $(BUILD_DIR)/,%.o): %.cpp | $(BUILD_DIR)
-	@echo "CC      $<"
-	$(Q) $(CXX) $(CXXFLAGS) -c $< -o $@
 
 $(addprefix $(BUILD_DIR)/,%.o): %.c | $(BUILD_DIR)
 	@echo "CC      $<"
@@ -165,9 +122,8 @@ $(BUILD_DIR)/icon.o: $(APP_ICON)
 $(BUILD_DIR):
 	mkdir -p $@/src
 
-# LINUX ASSUMTION
-
 .PHONY: clean
 clean:
 	@echo "CLEAN"
 	$(Q) rm -rf $(BUILD_DIR)
+

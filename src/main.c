@@ -9,7 +9,6 @@
 #include <stdlib.h>
 #include <string.h>
 #include <stdbool.h>
-#include <unistd.h>
 
 #define WIDTH 320
 #define HEIGHT 240
@@ -34,6 +33,7 @@ const uint32_t eadk_api_level
 struct huffman {
   uint32_t stripe_length;
   uint32_t code;
+  uint8_t code_length;
 }; // TODO: bit-pack
 	
 unsigned int read_index; // which byte of input are we reading
@@ -50,9 +50,14 @@ char buffer[BUFFER];     // buffer eadk_external_data to ram
 #include "huff.h"
 //struct huffman codes[...] = { ... };
 
+uint8_t check_back() {
+  // handle back navigation
+  eadk_keyboard_state_t keyboard = eadk_keyboard_scan();
+  return eadk_keyboard_key_down(keyboard, eadk_key_back);
+}
+
 uint8_t get_bit() {
   uint8_t byte = buffer[read_index];
-  // should we store 7-bit in the `bit` var?
   uint8_t bit = (byte >> bit_index) & 1;
   bit_index--;
 
@@ -70,23 +75,19 @@ uint8_t get_bit() {
 }
 
 const struct huffman* find_code() {
-  bool found = 0;
   const struct huffman* result;
   for (size_t i=0;i<(sizeof codes/sizeof codes[0]);i++) {
     // because codes are max 21 bits long
     // btw, not crazy bitwise arithmetic :(
+    if (prefix_len != codes[i].code_length) {
+      continue; // hot path i guess
+    }
     uint32_t payload = codes[i].code & ((1 << prefix_len) - 1);
     if (payload == prefix) {
-      // found a match!
-      if (found) {
-        // already found one => there are >1 matches
-        return NULL;
-      }
-      found = 1;
-      result = codes + i; // i guess that works
+      return codes + i;
     }
   }
-  return result;
+  return NULL;
 }
 
 const struct huffman* get_code() {
@@ -194,17 +195,15 @@ int main(int argc, char* argv[]) {
   }
  	
   // iterate over each byte from input
-	while (frame_index < 3286) {
+	while (frame_index < FRAMES) {
+    if (check_back()) {
+      return 1;
+    }
     // frame limiter
     // https://nwagyu.org/reference/tutorial/8-frame-limiter.html#numworks-c-implementation
     uint64_t timer = eadk_timing_millis();
 
-    // handle back navigation
-		eadk_keyboard_state_t keyboard = eadk_keyboard_scan();
-    if (eadk_keyboard_key_down(keyboard, eadk_key_back)) {
-      break;
-    }
-
+    
     // draw till next frame
 		if (draw_block() != 0) {
       return 1;
