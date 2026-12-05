@@ -96,7 +96,7 @@ const struct huffman* get_code() {
   return code; 
 }
 
-void draw_block() {
+int draw_block() {
 	// first bit = top left pixel
   eadk_color_t color = get_bit() * 0xFFFF;
 
@@ -105,13 +105,13 @@ void draw_block() {
     uint32_t block_length = code->stripe_length;
     size_t block_size = block_length * sizeof(eadk_color_t);
 
-    printf("+ block length %d\n", block_length);
+    //printf("+ block length %d\n", block_length);
 
     memset(pixels + pixel_index, color, block_size);
 
     pixel_index += block_length;
     color = !color;
-    printf("Pixel index: %d\n", pixel_index);
+    //printf("Pixel index: %d\n", pixel_index);
   }
 
   printf("=== FRAME %d ===\n", frame_index);
@@ -120,7 +120,9 @@ void draw_block() {
   //eadk_display_push_rect(screen, pixels);
   
   pixel_index = 0;
-  usleep(FRAME_INTERVAL * 1000); // micro seconds
+  //usleep(FRAME_INTERVAL * 1000); // micro seconds
+ 
+  return 0;           
 }
 
 int main(int argc, char* argv[]) {
@@ -152,6 +154,8 @@ int main(int argc, char* argv[]) {
     }*/
 
     // draw till next frame
-		draw_block();
+		if (draw_block() != 0) {
+      return 1;
+    };
 	}
 }

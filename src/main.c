@@ -94,7 +94,7 @@ const struct huffman* get_code() {
   return code; 
 }
 
-void draw_block() {
+int draw_block() {
 	// first bit = top left pixel
   eadk_color_t color = get_bit() * 0xFFFF;
 
@@ -110,11 +110,17 @@ void draw_block() {
     color = !color;
   }
 
+  if (pixel_index != WIDTH*HEIGHT) {
+    return 1;
+  }
+
   frame_index++;
   eadk_display_push_rect(screen, pixels);
   
   pixel_index = 0;
   eadk_timing_msleep(FRAME_INTERVAL);
+
+  return 0;
 }
 
 int main(int argc, char* argv[]) {
@@ -139,7 +145,9 @@ int main(int argc, char* argv[]) {
     }
 
     // draw till next frame
-		draw_block();
+		if (draw_block() != 0) {
+      return 1;
+    };
 	}
 }
 
