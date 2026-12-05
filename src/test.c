@@ -56,15 +56,13 @@ uint8_t get_bit() {
   return bit;
 }
 
-struct huffman* find_code() {
+const struct huffman* find_code() {
   bool found = 0;
-  struct huffman* result;
+  const struct huffman* result;
   for (size_t i=0;i<(sizeof codes/sizeof codes[0]);i++) {
     // because codes are max 21 bits long
     // btw, crazy bitwise arithmetic
-    uint32_t payload = (
-      codes[i].code & ((1<<21) - (1<<(21-prefix_len)))
-    ) >> (21-prefix_len);
+    uint32_t payload = codes[i].code & ((1 << prefix_len) - 1);
     if (payload == prefix) {
       // found a match!
       if (found) {
@@ -75,23 +73,24 @@ struct huffman* find_code() {
       result = codes + i; // i guess that works
     }
   }
-  printf("%d ", result->stripe_length);
+  printf("%b (found: %d %b)\n", prefix, result->stripe_length, result->code);
   return result;
 }
 
-struct huffman* get_code() {
+const struct huffman* get_code() {
   prefix_len = 5; // starts at 5
-  prefix =
-    (get_bit() << 4) |
-    (get_bit() << 3) |
-    (get_bit() << 2) |
+  // prefix is in reverse order:
+  // 00000<5><4><3><2><1>
+  prefix = get_bit() |
     (get_bit() << 1) |
-    get_bit();
+    (get_bit() << 2) |
+    (get_bit() << 3) |
+    (get_bit() << 4);
 
-  struct huffman* code = find_code();
+  const struct huffman* code = find_code();
   while (code == NULL) {
+    prefix |= get_bit() << prefix_len;
     prefix_len += 1;
-    prefix = (prefix << 1) | get_bit();
     code = find_code();
   }
 

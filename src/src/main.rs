@@ -135,15 +135,20 @@ fn main() {
     let mut estimate = frames.len();
 
     let mut hufftxt = String::new();
-    let mut huffhtxt = format!("struct huffman codes[{}] = {{\n", huff.len());
-    for (k, v) in &huff {
+    let mut huffhtxt = format!("const struct huffman codes[{}] = {{\n", huff.len());
+    let mut iter: Vec<_> = huff.iter().collect();
+    iter.sort(); // otherwise, huff.h and huff.txt change each time...
+    for (k, v) in iter {
         let bit_str: String = v.iter().map(|x| match x {
             0 => "0",
             1 => "1",
             _ => unreachable!()
         }).collect();
         hufftxt.push_str(&format!("{k} {bit_str}\n"));
-        huffhtxt.push_str(&format!("  {{ {k}, 0b{bit_str} }},\n"));
+        huffhtxt.push_str(&format!(
+            "  {{ {k}, 0b{} }},\n",
+            (bit_str.clone() + &"0".repeat(32 - bit_str.len())).chars().rev().collect::<String>()
+        ));
         estimate += v.len() * map[k] as usize;
     }
     huffhtxt.push_str("};");
