@@ -17,6 +17,7 @@
 #define FRAMES 3286       // 6572 / 2
 #define SCREEN_SIZE WIDTH*HEIGHT // 76800
 #define HALF_SCREEN SCREEN_SIZE/2
+#define BUFFER 65536
 
 const char eadk_app_name[]
 #if PLATFORM_DEVICE
@@ -43,6 +44,8 @@ eadk_rect_t screen1;     // upper half
 eadk_rect_t screen2;     // lower half
 uint8_t prefix_len;      // current length of matched prefix
 uint32_t prefix;         // current matched prefix
+uint8_t buffer_num;      // which buffer?
+char buffer[BUFFER];     // buffer eadk_external_data to ram  
 
 #include "huff.h"
 //struct huffman codes[...] = { ... };
@@ -50,12 +53,17 @@ uint32_t prefix;         // current matched prefix
 uint8_t get_bit() {
   uint8_t byte = eadk_external_data[read_index];
   // should we store 7-bit in the `bit` var?
-  uint8_t bit = (byte & (1 << (7-bit_index))) >> (7-bit_index);
-  bit_index++;
+  uint8_t bit = (byte >> bit_index) & 1;
+  bit_index--;
 
-  if (bit_index == 8) {
-    bit_index = 0;
-    read_index++;
+  // int overflow
+  if (bit_index == 255) {
+    bit_index = 7;
+
+    if (++read_index == BUFFER) {
+      read_index = 0;
+      memcpy(&buffer, eadk_external_data + (BUFFER * ++buffer_num), BUFFER);
+    }
   }
 
   return bit;
@@ -160,17 +168,19 @@ int draw_block() {
   if (pixel_index != SCREEN_SIZE) {
     return 1; // we messed up the decoding
   }
-
   eadk_display_push_rect(screen2, pixels);
 
   return 0;           
 }
 
 int main(int argc, char* argv[]) {
-  eadk_timing_msleep(3000); // useful for syncing video / testing
+  //eadk_timing_msleep(3000); // useful for syncing video / testing
 
 	frame_index = 0;
 	read_index = 0;
+  buffer_num = 0;
+  bit_index = 7;
+  memcpy(&buffer, eadk_external_data, BUFFER);
 
   // define screen region and allocate space for pixel data
   // apps have access to ONLY 150KB OF HEAP (what?!)

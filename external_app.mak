@@ -63,7 +63,7 @@ LDFLAGS = $(shell $(NWLINK) eadk-ldflags-$(PLATFORM_CATEGORY))
 CXXFLAGS = $(CFLAGS) -std=c++11 -fno-exceptions -Wno-nullability-completeness -Wall -ggdb
 
 ifeq ($(PLATFORM),device)
-  CXXFLAGS += -Osize
+  CXXFLAGS += -Ofast # -Osize
   LDFLAGS += --specs=nano.specs
   # LDFLAGS += --specs=nosys.specs # Alternatively, use full-fledged newlib
 else
