@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <stdbool.h>
 
 #define WIDTH 320
 #define HEIGHT 240
@@ -33,6 +34,8 @@ unsigned int pixel_index; // which pixel we're on, within a frame
 eadk_color_t* pixels; // pointer to allocated pixel data space
 eadk_rect_t screen;
 size_t screen_size;
+uint8_t prefix_len; // current length of matched prefix
+uint32_t prefix; // current matched prefix
 
 #include "huff.h"
 //struct huffman codes[...] = { ... };
@@ -51,22 +54,66 @@ uint8_t get_bit() {
   return bit;
 }
 
-void draw_block() {
-	// Interpret the byte as run and colour
-	eadk_color_t block_color = (toDraw >> 7) ? 0xFFFF : 0x0;
-	uint8_t block_length = toDraw & 0x7F;
-	
-  size_t block_size = block_length * sizeof(eadk_color_t);
-  memset(pixels + pixel_index, block_color, block_size);
-	pixel_index += block_length;
-	
-	if (pixel_index >= WIDTH*HEIGHT) {
-    frame_index++;
-    eadk_display_push_rect(screen, pixels);
-    
-    pixel_index = 0;
-    eadk_timing_msleep(FRAME_INTERVAL);
+struct huffman* find_code() {
+  bool found = 0;
+  struct huffman* result;
+  for (size_t i=0;i<(sizeof codes/sizeof codes[0]);i++) {
+    // because codes are max 21 bits long
+    // btw, crazy bitwise arithmetic
+    uint32_t payload = (
+      codes[i].code & ((1<<21) - (1<<(21-prefix_len)))
+    ) >> (21-prefix_len);
+    if (payload == prefix) {
+      // found a match!
+      if (found) {
+        // already found one => there are >1 matches
+        return NULL;
+      }
+      found = 1;
+      result = codes + i; // i guess that works
+    }
   }
+  return result;
+}
+
+struct huffman* get_code() {
+  prefix_len = 5; // starts at 5
+  prefix =
+    (get_bit() << 4) |
+    (get_bit() << 3) |
+    (get_bit() << 2) |
+    (get_bit() << 1) |
+    get_bit();
+
+  struct huffman* code = find_code();
+  while (code == NULL) {
+    prefix_len += 1;
+    prefix = (prefix << 1) | get_bit();
+    code = find_code();
+  }
+
+  return code; 
+}
+
+void draw_block() {
+	// first bit = top left pixel
+  eadk_color_t color = get_bit() * 0xFFFF;
+
+	while (pixel_index < WIDTH*HEIGHT) {
+    uint8_t block_length = get_code()->stripe_length;
+    size_t block_size = block_length * sizeof(eadk_color_t);
+
+    memset(pixels + pixel_index, color, block_size);
+
+    pixel_index += block_length;
+    color = !color;
+  }
+
+  frame_index++;
+  eadk_display_push_rect(screen, pixels);
+  
+  pixel_index = 0;
+  eadk_timing_msleep(FRAME_INTERVAL);
 }
 
 int main(int argc, char* argv[]) {
@@ -77,7 +124,6 @@ int main(int argc, char* argv[]) {
   // define screen region and allocate space for pixel data
 	screen = (eadk_rect_t){0, 0, WIDTH, HEIGHT};
  	pixels = (eadk_color_t*)malloc(WIDTH * HEIGHT * sizeof(eadk_color_t));
- 	pixel_pointer = pixels;
  	
  	if (pixels == NULL) {
     return 1;
@@ -93,7 +139,6 @@ int main(int argc, char* argv[]) {
 
     // draw till next frame
 		draw_block();
-    frame_index++;
 	}
 }
 

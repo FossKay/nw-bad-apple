@@ -25,7 +25,7 @@ We can bit-pack that:
 = 5 * uint8_t
 ```
 
-But let's stick with `uint32_t stripe` and `uint32_t code`
+But let's stick with `uint32_t stripe` and `uint32_t code` for now... (fits into 256KB heap i guess).
 
 How to decode that C-side:
 - read 1 bit (len=1)
