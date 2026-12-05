@@ -51,7 +51,7 @@ char buffer[BUFFER];     // buffer eadk_external_data to ram
 //struct huffman codes[...] = { ... };
 
 uint8_t get_bit() {
-  uint8_t byte = eadk_external_data[read_index];
+  uint8_t byte = buffer[read_index];
   // should we store 7-bit in the `bit` var?
   uint8_t bit = (byte >> bit_index) & 1;
   bit_index--;
