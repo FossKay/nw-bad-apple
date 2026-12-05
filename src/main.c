@@ -16,6 +16,7 @@
 #define FRAME_INTERVAL 67 // 15FPS
 #define FRAMES 3286       // 6572 / 2
 #define SCREEN_SIZE WIDTH*HEIGHT // 76800
+#define HALF_SCREEN SCREEN_SIZE/2
 
 const char eadk_app_name[]
 #if PLATFORM_DEVICE
@@ -37,7 +38,6 @@ struct huffman {
 unsigned int read_index; // which byte of input are we reading
 uint8_t bit_index;       // which bit are we reading
 uint16_t frame_index;    // which frame we're on
-uint32_t pixel_index;    // which pixel we're on, within a frame
 eadk_color_t* pixels;    // pointer to allocated pixel data space
 eadk_rect_t screen1;     // upper half
 eadk_rect_t screen2;     // lower half
@@ -102,7 +102,8 @@ const struct huffman* get_code() {
 }
 
 int draw_block() {
-	// first bit = top left pixel
+  uint32_t pixel_index = 0; // which pixel we're on, within a frame
+  // first bit = top left pixel color
   eadk_color_t color = get_bit() * 0xFFFF;
 
 	while (pixel_index < SCREEN_SIZE) {
@@ -111,25 +112,49 @@ int draw_block() {
     uint32_t new_pixel_index = pixel_index + block_length;
     size_t block_size = block_length * sizeof(eadk_color_t);
 
-    if (pixel_index < SCREEN_SIZE/2) {
-      if (new_pixel_index >= SCREEN_SIZE/2) {
-        memset(pixels + pixel_index, color, SCREEN_SIZE/2 - );
-        
+    if (pixel_index < HALF_SCREEN) {
+      if (new_pixel_index >= HALF_SCREEN) {
+        // write color until half of screen
+        memset(
+          pixels + pixel_index,
+          color,
+          (HALF_SCREEN - pixel_index) * (sizeof (eadk_color_t))
+        );
+        // we finished writing on the first half of the screen; we need to update it
+        eadk_display_push_rect(screen1, pixels);
+        // write the color strip that overflows on the over the 2nd half of the screen
+        // we reuse the same buffer (we're short on ram)
+        memset(
+          pixels + HALF_SCREEN,
+          color,
+          (block_length - HALF_SCREEN) * (sizeof (eadk_color_t))
+        );
+      } else {
+        // we write only inside of the 1st half
+        memset(
+          pixels + pixel_index,
+          color,
+          block_length * (sizeof (eadk_color_t))
+        );
       }
+    } else {
+      // we write only inside of the 2nd half
+      memset(
+        pixels + pixel_index - HALF_SCREEN,
+        color,
+        block_length * (sizeof (eadk_color_t))
+      );
     }
 
-    pixel_index += block_length;
+    pixel_index = new_pixel_index;
     color ^= 0xFFFF;
   }
 
   if (pixel_index != SCREEN_SIZE) {
-    return 1;
+    return 1; // we messed up the decoding
   }
 
-  frame_index++;
-  eadk_display_push_rect(screen, pixels);
-  
-  pixel_index = 0;
+  eadk_display_push_rect(screen2, pixels);
 
   return 0;           
 }
@@ -137,7 +162,6 @@ int draw_block() {
 int main(int argc, char* argv[]) {
   eadk_timing_msleep(3000); // useful for syncing video / testing
 
-  pixel_index = 0;
 	frame_index = 0;
 	read_index = 0;
 
@@ -146,7 +170,7 @@ int main(int argc, char* argv[]) {
   // we need to handle screen drawing in two steps
 	screen1 = (eadk_rect_t){0, 0,        WIDTH, HEIGHT/2};
 	screen2 = (eadk_rect_t){0, HEIGHT/2, WIDTH, HEIGHT/2};
- 	pixels = (eadk_color_t*)malloc(SCREEN_SIZE / 2 * sizeof(eadk_color_t));
+ 	pixels = (eadk_color_t*)malloc(HALF_SCREEN * sizeof(eadk_color_t));
  	
  	if (pixels == NULL) {
     return 1;
@@ -168,6 +192,7 @@ int main(int argc, char* argv[]) {
 		if (draw_block() != 0) {
       return 1;
     };
+    frame_index++;
     
     uint64_t frame_duration = eadk_timing_millis() - timer;
     uint32_t sleep_time = FRAME_INTERVAL - frame_duration;
