@@ -179,6 +179,6 @@ fn main() {
     println!("Actual bit length: {}", idx);
 
     let res = bitvec.to_bytes();//get_bytes(bitvec);
-    let mut out = std::fs::File::create("data.bin").unwrap();
+    let mut out = std::fs::File::create("data.rle").unwrap();
     out.write_all(&res).unwrap();
 }

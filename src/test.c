@@ -30,14 +30,14 @@ struct huffman {
 	
 unsigned int read_index; // which byte of input are we reading
 uint8_t bit_index; // which bit are we reading
-unsigned int frame_index; // which frame we're on
-unsigned int pixel_index; // which pixel we're on, within a frame
+uint16_t frame_index; // which frame we're on
+uint32_t pixel_index; // which pixel we're on, within a frame
 eadk_color_t* pixels; // pointer to allocated pixel data space
 eadk_rect_t screen;
 size_t screen_size;
 uint8_t prefix_len; // current length of matched prefix
 uint32_t prefix; // current matched prefix
-unsigned char bin_data[10];
+uint8_t bin_data[2207021];
 
 #include "huff.h"
 //struct huffman codes[...] = { ... };
@@ -73,7 +73,6 @@ const struct huffman* find_code() {
       result = codes + i; // i guess that works
     }
   }
-  printf("%b (found: %d %b)\n", prefix, result->stripe_length, result->code);
   return result;
 }
 
@@ -102,14 +101,20 @@ void draw_block() {
   eadk_color_t color = get_bit() * 0xFFFF;
 
 	while (pixel_index < WIDTH*HEIGHT) {
-    uint8_t block_length = get_code()->stripe_length;
+    const struct huffman* code = get_code();
+    uint32_t block_length = code->stripe_length;
     size_t block_size = block_length * sizeof(eadk_color_t);
+
+    printf("+ block length %d\n", block_length);
 
     memset(pixels + pixel_index, color, block_size);
 
     pixel_index += block_length;
     color = !color;
+    printf("Pixel index: %d\n", pixel_index);
   }
+
+  printf("=== FRAME %d ===\n", frame_index);
 
   frame_index++;
   //eadk_display_push_rect(screen, pixels);
