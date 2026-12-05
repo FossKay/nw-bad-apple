@@ -60,31 +60,6 @@ fn gen_huff(node: Node, mut code: Vec<u8>, huff: &mut HashMap<usize, Vec<u8>>) {
     }
 }
 
-/*fn get_bytes(mut bits: Vec<u8>) -> Vec<u8> {
-    let mut bytes = Vec::<u8>::new();
-    while bits.len() > 0 {
-        println!("{}", bits.len());
-        if bits.len() < 8 {
-            for _ in 0..(8-bits.len()) {
-                bits.push(0); // we don't care, the app recognizes end of video
-            }
-            continue; // i didn't bother creating a custom handler
-        }
-        let byte: Vec<u8> = bits.drain(..8).collect();
-        bytes.push(
-            byte[0] << 7 |
-            byte[1] << 6 |
-            byte[2] << 5 |
-            byte[3] << 4 |
-            byte[4] << 3 |
-            byte[5] << 2 |
-            byte[6] << 1 |
-            byte[7]
-        )
-    }
-    bytes
-}*/
-
 fn main() {
     let total_frames = 6572;
     let mut map = HashMap::<usize, u32>::new();
@@ -149,12 +124,13 @@ fn main() {
         ));
         estimate += v.len() * map[k] as usize;
     }
+    println!("Estimated bit length: {estimate}");
+    
     huffhtxt.push_str("};");
     let mut huffout = std::fs::File::create("huff.txt").unwrap();
     huffout.write_all(hufftxt.as_bytes()).unwrap();
     let mut huffhout = std::fs::File::create("huff.h").unwrap();
     huffhout.write_all(huffhtxt.as_bytes()).unwrap();
-    println!("Estimated bit length: {estimate}");
     //println!("{:?}", huff);
     
     let mut bitvec = bit_vec::BitVec::from_elem(estimate, false);
