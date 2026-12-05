@@ -4,6 +4,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <stdbool.h>
+#include <unistd.h>
 
 #define WIDTH 320
 #define HEIGHT 240
@@ -36,12 +37,13 @@ eadk_rect_t screen;
 size_t screen_size;
 uint8_t prefix_len; // current length of matched prefix
 uint32_t prefix; // current matched prefix
+unsigned char bin_data[10];
 
 #include "huff.h"
 //struct huffman codes[...] = { ... };
 
 uint8_t get_bit() {
-  uint8_t byte = eadk_external_data[read_index];
+  uint8_t byte = bin_data[read_index];
   // should we store 7-bit in the `bit` var?
   uint8_t bit = (byte & (1 << (7-bit_index))) >> (7-bit_index);
   bit_index++;
@@ -56,16 +58,28 @@ uint8_t get_bit() {
 
 struct huffman* find_code() {
   bool found = 0;
+  struct huffman* result;
   for (size_t i=0;i<(sizeof codes/sizeof codes[0]);i++) {
     // because codes are max 21 bits long
     // btw, crazy bitwise arithmetic
     uint32_t payload = (
-        codes[i].code & ((1<<21) - (1<<(21-prefix_len)))
-      ) >> (21-prefix_len);
+      codes[i].code & ((1<<21) - (1<<(21-prefix_len)))
+    ) >> (21-prefix_len);
+    if (payload == prefix) {
+      // found a match!
+      if (found) {
+        // already found one => there are >1 matches
+        return NULL;
+      }
+      found = 1;
+      result = codes + i; // i guess that works
+    }
   }
+  printf("%d ", result->stripe_length);
+  return result;
 }
 
-void get_code() {
+struct huffman* get_code() {
   prefix_len = 5; // starts at 5
   prefix =
     (get_bit() << 4) |
@@ -74,30 +88,45 @@ void get_code() {
     (get_bit() << 1) |
     get_bit();
 
+  struct huffman* code = find_code();
+  while (code == NULL) {
+    prefix_len += 1;
+    prefix = (prefix << 1) | get_bit();
+    code = find_code();
+  }
 
-
-  
+  return code; 
 }
 
 void draw_block() {
-	// Interpret the byte as run and colour
-	eadk_color_t first_color = get_bit() * 0xFFFF;
-	uint8_t block_length = toDraw & 0x7F;
-	
-  size_t block_size = block_length * sizeof(eadk_color_t);
-  memset(pixels + pixel_index, block_color, block_size);
-	pixel_index += block_length;
-	
-	if (pixel_index >= WIDTH*HEIGHT) {
-    frame_index++;
-    eadk_display_push_rect(screen, pixels);
-    
-    pixel_index = 0;
-    eadk_timing_msleep(FRAME_INTERVAL);
+	// first bit = top left pixel
+  eadk_color_t color = get_bit() * 0xFFFF;
+
+	while (pixel_index < WIDTH*HEIGHT) {
+    uint8_t block_length = get_code()->stripe_length;
+    size_t block_size = block_length * sizeof(eadk_color_t);
+
+    memset(pixels + pixel_index, color, block_size);
+
+    pixel_index += block_length;
+    color = !color;
   }
+
+  frame_index++;
+  //eadk_display_push_rect(screen, pixels);
+  
+  pixel_index = 0;
+  usleep(FRAME_INTERVAL * 1000); // micro seconds
 }
 
 int main(int argc, char* argv[]) {
+  FILE *ptr;
+  ptr = fopen("data.rle", "rb");
+  if (ptr == NULL) {
+    return 1;
+  }
+  fread(bin_data, sizeof(bin_data), 1, ptr);
+
 	pixel_index = 0;
 	frame_index = 0;
 	read_index = 0;
@@ -105,7 +134,6 @@ int main(int argc, char* argv[]) {
   // define screen region and allocate space for pixel data
 	screen = (eadk_rect_t){0, 0, WIDTH, HEIGHT};
  	pixels = (eadk_color_t*)malloc(WIDTH * HEIGHT * sizeof(eadk_color_t));
- 	pixel_pointer = pixels;
  	
  	if (pixels == NULL) {
     return 1;
@@ -114,14 +142,12 @@ int main(int argc, char* argv[]) {
   // iterate over each byte from input
 	while (frame_index < 3286) {
     // handle back navigation
-		eadk_keyboard_state_t keyboard = eadk_keyboard_scan();
+		/*eadk_keyboard_state_t keyboard = eadk_keyboard_scan();
     if (eadk_keyboard_key_down(keyboard, eadk_key_back)) {
       break;
-    }
+    }*/
 
     // draw till next frame
 		draw_block();
-    frame_index++;
 	}
 }
-
