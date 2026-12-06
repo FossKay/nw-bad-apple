@@ -60,6 +60,19 @@ fn gen_huff(node: Node, mut code: Vec<u8>, huff: &mut HashMap<usize, Vec<u8>>) {
     }
 }
 
+fn gen_huff_h(node: Node, huff: &mut String) {
+    if let Some(a) = node.zero {
+        let b = node.one.unwrap();
+        huff.push_str("if (get_bit()) {\n");
+        gen_huff_h(*b, huff);
+        huff.push_str("} else {\n");
+        gen_huff_h(*a, huff);
+        huff.push_str("}\n");
+    } else {
+        huff.push_str(&format!("return {};\n", node.chk));
+    }
+}
+
 fn main() {
     let total_frames = 6572;
     let mut map = HashMap::<usize, u32>::new();
@@ -107,7 +120,6 @@ fn main() {
     let mut estimate = frames.len();
 
     let mut hufftxt = String::new();
-    let mut huffhtxt = format!("const struct huffman codes[{}] = {{\n", huff.len());
     let mut iter: Vec<_> = huff.iter().collect();
     iter.sort(); // otherwise, huff.h and huff.txt change each time...
     for (k, v) in iter {
@@ -117,22 +129,20 @@ fn main() {
             _ => unreachable!()
         }).collect();
         hufftxt.push_str(&format!("{k} {bit_str}\n"));
-        huffhtxt.push_str(&format!(
-            "  {{ {k}, 0b{}, {} }},\n",
-            (bit_str.clone() + &"0".repeat(32 - bit_str.len())).chars().rev().collect::<String>(),
-            bit_str.len(),
-        ));
         estimate += v.len() * map[k] as usize;
     }
     println!("Estimated bit length: {estimate}");
     
-    huffhtxt.push_str("};");
     let mut huffout = std::fs::File::create("huff.txt").unwrap();
     huffout.write_all(hufftxt.as_bytes()).unwrap();
+
+    let mut huffhtxt = String::from("uint32_t decode_huffman() {\n");
+    gen_huff_h(heap.peek().unwrap().0.clone(), &mut huffhtxt);
+    huffhtxt.push_str("}");
+
     let mut huffhout = std::fs::File::create("huff.h").unwrap();
     huffhout.write_all(huffhtxt.as_bytes()).unwrap();
-    //println!("{:?}", huff);
-    
+
     let mut bitvec = bit_vec::BitVec::from_elem(estimate, false);
     let mut idx = 0usize;
     

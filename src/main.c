@@ -47,9 +47,6 @@ uint32_t prefix;         // current matched prefix
 uint8_t buffer_num;      // which buffer?
 char buffer[BUFFER];     // buffer eadk_external_data to ram  
 
-#include "huff.h"
-//struct huffman codes[...] = { ... };
-
 uint8_t check_back() {
   // handle back navigation
   eadk_keyboard_state_t keyboard = eadk_keyboard_scan();
@@ -74,41 +71,7 @@ uint8_t get_bit() {
   return bit;
 }
 
-const struct huffman* find_code() {
-  const struct huffman* result;
-  for (size_t i=0;i<(sizeof codes/sizeof codes[0]);i++) {
-    // because codes are max 21 bits long
-    // btw, not crazy bitwise arithmetic :(
-    if (prefix_len != codes[i].code_length) {
-      continue; // hot path i guess
-    }
-    uint32_t payload = codes[i].code & ((1 << prefix_len) - 1);
-    if (payload == prefix) {
-      return codes + i;
-    }
-  }
-  return NULL;
-}
-
-const struct huffman* get_code() {
-  prefix_len = 5; // starts at 5
-  // prefix is in reverse order:
-  // 00000<5><4><3><2><1>
-  prefix = get_bit() |
-    (get_bit() << 1) |
-    (get_bit() << 2) |
-    (get_bit() << 3) |
-    (get_bit() << 4);
-
-  const struct huffman* code = find_code();
-  while (code == NULL) {
-    prefix |= get_bit() << prefix_len;
-    prefix_len += 1;
-    code = find_code();
-  }
-
-  return code; 
-}
+#include "huff.h"
 
 int draw_block() {
   uint32_t pixel_index = 0; // which pixel we're on, within a frame
@@ -116,8 +79,7 @@ int draw_block() {
   eadk_color_t color = get_bit() * 0xFFFF;
 
 	while (pixel_index < SCREEN_SIZE) {
-    const struct huffman* code = get_code();
-    uint32_t block_length = code->stripe_length;
+    uint32_t block_length = decode_huffman();
     uint32_t new_pixel_index = pixel_index + block_length;
     size_t block_size = block_length * sizeof(eadk_color_t);
 
