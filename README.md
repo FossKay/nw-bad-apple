@@ -3,8 +3,11 @@
 This project is built over [https://github.com/jkozaka/NW-Bad-Apple].
 
 Its goal is to make the actual 320x240 lossless Bad Apple!! run on a N0120 calculator (the original project's external data file was too big).
+For now, it runs on 15FPS (we could maybe make it 30FPS by optimizing further).
 
 Run `make [PLATFORM=device] run` to execute the program.
+
+You can also go to `numworks.com/apps` and upload the `.NWA` then the `.RLE` from the latest release.
 
 ## New encoding
 
@@ -25,10 +28,8 @@ We can bit-pack that:
 = 5 * uint8_t
 ```
 
-But let's stick with `uint32_t stripe` and `uint32_t code` for now... (fits into 256KB heap i guess).
+But let's stick with `uint32_t stripe` and `uint32_t code` for now... (fits into ~~256KB~~ 150KB heap i guess).
 
-How to decode that C-side:
-- read 1 bit (len=1)
-- check possibilities (how many codes match, we calculate `prefix=(1<<21)-(1<<(21-len))` and `target=read_bits<<(21-len)` and check whether `code & prefix == target`)
-- if there is more than one match, read another bit (len++)
-- check possibilities...
+## A note on AI
+
+Minimal AI help was used, all the code is handwritten (I used ChatGPT to debug the rust binary heap bug and to get the Numworks N0120 specs)
