@@ -4,7 +4,6 @@ PLATFORM ?= simulator
 
 ifeq ($(PLATFORM),device)
   CC = arm-none-eabi-gcc
-  CXX = arm-none-eabi-g++
   LINK_GC = 1
   LTO = 1
 else
@@ -12,7 +11,6 @@ else
   LD_DYNAMIC_LOOKUP_FLAG = -Wl,-undefined,dynamic_lookup
 
 	CC = gcc
-	CXX = g++
 	GDB = gdb --args
 	SIMULATOR_FILENAME := ./epsilon.bin
 
@@ -33,16 +31,16 @@ CFLAGS = $(shell $(NWLINK) eadk-cflags-$(PLATFORM)) -MMD -MP
 LDFLAGS = $(shell $(NWLINK) eadk-ldflags-$(PLATFORM))
 
 ifeq ($(PLATFORM),device)
-  CXXFLAGS += -Ofast -mcpu=cortex-m7 # -Osize
+  CFLAGS += -Os -mcpu=cortex-m7 # -Ofast
   LDFLAGS += --specs=nano.specs
   # LDFLAGS += --specs=nosys.specs # Alternatively, use full-fledged newlib
 else
-  CXXFLAGS += -Osize -g
+  CFLAGS += -O0 -g
   LDFLAGS += $(LD_DYNAMIC_LOOKUP_FLAG)
 endif
 
 ifeq ($(LINK_GC),1)
-  CXXFLAGS += -fdata-sections -ffunction-sections
+  CFLAGS += -fdata-sections -ffunction-sections
   LDFLAGS += -Wl,-e,main -Wl,-u,eadk_app_name -Wl,-u,eadk_app_icon -Wl,-u,eadk_api_level
   LDFLAGS += -Wl,--gc-sections
 endif
@@ -93,7 +91,7 @@ build: $(BUILD_DIR)/$(APP_NAME).nwb
 
 $(BUILD_DIR)/$(APP_NAME).nwb: $(call object_for,$(SOURCES)) $(LIBS)
 	@echo "LD      $@"
-	$(Q) $(CC) $(CXXFLAGS) $(call object_for,$(SOURCES)) $(LDFLAGS) -o $@
+	$(Q) $(CC) $(CFLAGS) $(call object_for,$(SOURCES)) $(LDFLAGS) -o $@
 
 .PHONY: run
 run: $(BUILD_DIR)/$(APP_NAME).nwb $(EXTERNAL_DATA)
