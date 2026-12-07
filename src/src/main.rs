@@ -91,7 +91,10 @@ fn main() {
 
     let mut heap = std::collections::BinaryHeap::<Reverse<Node>>::new();
     let mut idx = 1u32;
-    for (chunk, count) in &map {
+
+    let mut iter: Vec<_> = map.iter().collect();
+    iter.sort(); // otherwise, huff.h and huff.txt change each time...
+    for (chunk, count) in iter {
         heap.push(Reverse(Node {
             chk: *chunk,
             count: *count,
