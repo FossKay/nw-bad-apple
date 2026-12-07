@@ -44,7 +44,7 @@ eadk_rect_t screen2;     // lower half
 uint8_t prefix_len;      // current length of matched prefix
 uint32_t prefix;         // current matched prefix
 eadk_color_t color; // current matched prefix
-uint32_t remaining_length; // current matched prefix
+uint32_t block_length;
 
 uint8_t check_back() {
   // handle back navigation
@@ -70,18 +70,11 @@ uint8_t get_bit() {
 
 int draw_block() {
   uint32_t pixel_index = 0; // which pixel we're on, within a frame
-  // first bit = top left pixel color
-  if (remaining_length > 0) {
-    color = get_bit() * 0xFFFF;
-  }
 
 	while (pixel_index < SCREEN_SIZE) {
-    uint32_t block_length;
-    if (remaining_length > 0) {
-      block_length = remaining_length;
-      remaining_length = 0;
-    } else {
+    if (block_length == 0) {
       block_length = decode_huffman();
+      color ^= 0xFFFF;
     }
     uint32_t new_pixel_index = pixel_index + block_length;
     size_t block_size = block_length * sizeof(eadk_color_t);
@@ -108,7 +101,8 @@ int draw_block() {
             color,
             (HALF_SCREEN) * (sizeof (eadk_color_t))
           );
-          remaining_length = block_length - HALF_SCREEN;
+          block_length -= SCREEN_SIZE;
+          pixel_index = SCREEN_SIZE;
         } else {
           // translating everything by -HALF_SCREEN
           memset(
@@ -118,6 +112,8 @@ int draw_block() {
             // ...to the new pixel index
             (new_pixel_index - HALF_SCREEN) * (sizeof (eadk_color_t))
           );
+          block_length = 0;
+          pixel_index = new_pixel_index;
         }
       } else {
         // we write only inside of the 1st half
@@ -128,6 +124,8 @@ int draw_block() {
           // ...to the next one
           block_length * (sizeof (eadk_color_t))
         );
+        block_length = 0;
+        pixel_index = new_pixel_index;
       }
     } else {
       if (new_pixel_index >= SCREEN_SIZE) {
@@ -139,7 +137,8 @@ int draw_block() {
           color,
           (SCREEN_SIZE - pixel_index) * (sizeof (eadk_color_t))
         );
-        remaining_length = block_length - (SCREEN_SIZE - pixel_index);
+        block_length -= (SCREEN_SIZE - pixel_index);
+        pixel_index = SCREEN_SIZE;
       } else {
         // we write only inside of the 2nd half
         // translating everything by -HALF_SCREEN
@@ -149,12 +148,9 @@ int draw_block() {
           color,
           block_length * (sizeof (eadk_color_t))
         );
+        block_length = 0;
+        pixel_index = new_pixel_index;
       }
-    }
-
-    pixel_index = new_pixel_index;
-    if (remaining_length == 0) {
-      color ^= 0xFFFF;
     }
   }
 
@@ -171,7 +167,8 @@ int main(int argc, char* argv[]) {
 	frame_index = 0;
 	read_index = 0;
   bit_index = 7;
-  color = 0; // first frame black
+  block_length = 0;
+  color = 0xFFFF; // first frame black but at each read it inverts color
 
   // define screen region and allocate space for pixel data
   // apps have access to ONLY 150KB OF HEAP (what?!)
