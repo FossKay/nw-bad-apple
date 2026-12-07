@@ -2,3 +2,4 @@ output/
 src/target/
 src/.venv/
 src/test
+epsilon.bin

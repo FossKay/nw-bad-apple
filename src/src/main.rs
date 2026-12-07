@@ -87,8 +87,8 @@ fn main() {
     }
 
     let seq = chunks(&pixels);
-    for s in seq {
-        *map.entry(s).or_default() += 1;
+    for s in &seq {
+        *map.entry(*s).or_default() += 1;
     }
 
     let mut heap = std::collections::BinaryHeap::<Reverse<Node>>::new();
@@ -138,7 +138,6 @@ fn main() {
     }
     println!("Estimated bit length: {estimate}");
     
-    /*
     let mut huffout = std::fs::File::create("huff.txt").unwrap();
     huffout.write_all(hufftxt.as_bytes()).unwrap();
 
@@ -152,24 +151,15 @@ fn main() {
     let mut bitvec = bit_vec::BitVec::from_elem(estimate, false);
     let mut idx = 0usize;
     
-    for i in &frames {
-        let img = image::open(format!("frames2/frame{i:04}.png")).unwrap();
-        let pixels = img.into_luma8().into_raw();
-        bitvec.set(idx, pixels[0] == 255);
-        idx+=1;
-        let seq = chunks(&pixels);
-        for s in seq {
-            for k in &huff[&s] {
-                bitvec.set(idx, *k==1);
-                idx+=1;
-            }
+    for s in &seq {
+        for k in &huff[&s] {
+            bitvec.set(idx, *k==1);
+            idx+=1;
         }
-        //println!("Image {i:04}/6572")
     }
     println!("Actual bit length: {}", idx);
 
     let res = bitvec.to_bytes();//get_bytes(bitvec);
     let mut out = std::fs::File::create("data.rle").unwrap();
     out.write_all(&res).unwrap();
-    */
 }

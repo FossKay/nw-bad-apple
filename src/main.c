@@ -43,6 +43,8 @@ eadk_rect_t screen1;     // upper half
 eadk_rect_t screen2;     // lower half
 uint8_t prefix_len;      // current length of matched prefix
 uint32_t prefix;         // current matched prefix
+eadk_color_t color; // current matched prefix
+uint32_t remaining_length; // current matched prefix
 
 uint8_t check_back() {
   // handle back navigation
@@ -69,10 +71,18 @@ uint8_t get_bit() {
 int draw_block() {
   uint32_t pixel_index = 0; // which pixel we're on, within a frame
   // first bit = top left pixel color
-  eadk_color_t color = get_bit() * 0xFFFF;
+  if (remaining_length > 0) {
+    color = get_bit() * 0xFFFF;
+  }
 
 	while (pixel_index < SCREEN_SIZE) {
-    uint32_t block_length = decode_huffman();
+    uint32_t block_length;
+    if (remaining_length > 0) {
+      block_length = remaining_length;
+      remaining_length = 0;
+    } else {
+      block_length = decode_huffman();
+    }
     uint32_t new_pixel_index = pixel_index + block_length;
     size_t block_size = block_length * sizeof(eadk_color_t);
 
@@ -88,14 +98,27 @@ int draw_block() {
         );
         // we reuse the same buffer (we're short on ram)
         eadk_display_push_rect(screen1, pixels);
-        // translating everything by -HALF_SCREEN
-        memset(
-          // write from the half
-          pixels,
-          color,
-          // ...to the new pixel index
-          (new_pixel_index - HALF_SCREEN) * (sizeof (eadk_color_t))
-        );
+
+        if (new_pixel_index >= SCREEN_SIZE) {
+          // write in all the second half
+          // translating everything by -HALF_SCREEN
+          memset(
+            // write from the current pixel pos (translate)
+            pixels,
+            color,
+            (HALF_SCREEN) * (sizeof (eadk_color_t))
+          );
+          remaining_length = block_length - HALF_SCREEN;
+        } else {
+          // translating everything by -HALF_SCREEN
+          memset(
+            // write from the half
+            pixels,
+            color,
+            // ...to the new pixel index
+            (new_pixel_index - HALF_SCREEN) * (sizeof (eadk_color_t))
+          );
+        }
       } else {
         // we write only inside of the 1st half
         memset(
@@ -107,18 +130,32 @@ int draw_block() {
         );
       }
     } else {
-      // we write only inside of the 2nd half
-      // translating everything by -HALF_SCREEN
-      memset(
-        // write from the current pixel pos (translate)
-        pixels + pixel_index - HALF_SCREEN,
-        color,
-        block_length * (sizeof (eadk_color_t))
-      );
+      if (new_pixel_index >= SCREEN_SIZE) {
+        // we write till end of second half
+        // translating everything by -HALF_SCREEN
+        memset(
+          // write from the current pixel pos (translate)
+          pixels + pixel_index - HALF_SCREEN,
+          color,
+          (SCREEN_SIZE - pixel_index) * (sizeof (eadk_color_t))
+        );
+        remaining_length = block_length - (SCREEN_SIZE - pixel_index);
+      } else {
+        // we write only inside of the 2nd half
+        // translating everything by -HALF_SCREEN
+        memset(
+          // write from the current pixel pos (translate)
+          pixels + pixel_index - HALF_SCREEN,
+          color,
+          block_length * (sizeof (eadk_color_t))
+        );
+      }
     }
 
     pixel_index = new_pixel_index;
-    color ^= 0xFFFF;
+    if (remaining_length == 0) {
+      color ^= 0xFFFF;
+    }
   }
 
   if (pixel_index != SCREEN_SIZE) {
@@ -134,6 +171,7 @@ int main(int argc, char* argv[]) {
 	frame_index = 0;
 	read_index = 0;
   bit_index = 7;
+  color = 0; // first frame black
 
   // define screen region and allocate space for pixel data
   // apps have access to ONLY 150KB OF HEAP (what?!)
