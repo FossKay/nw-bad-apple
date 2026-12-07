@@ -31,7 +31,7 @@ CFLAGS = $(shell $(NWLINK) eadk-cflags-$(PLATFORM)) -MMD -MP
 LDFLAGS = $(shell $(NWLINK) eadk-ldflags-$(PLATFORM))
 
 ifeq ($(PLATFORM),device)
-  CFLAGS += -Os -mcpu=cortex-m7 # -Ofast
+  CFLAGS += -Os # -Ofast
   LDFLAGS += --specs=nano.specs
   # LDFLAGS += --specs=nosys.specs # Alternatively, use full-fledged newlib
 else
