@@ -77,21 +77,26 @@ fn main() {
     let total_frames = 6572;
     let mut map = HashMap::<usize, u32>::new();
     let frames: Vec<_> = (1..total_frames+1).step_by(2).collect();
+    let mut pixels = Vec::<u8>::new();
 
     for i in &frames {
         let img = image::open(format!("frames2/frame{i:04}.png")).unwrap();
-        let pixels = img.into_luma8().into_raw();
-        let seq = chunks(&pixels);
-        for s in seq {
-            *map.entry(s).or_default() += 1;
-        }
-        
+        pixels.append(&mut img.into_luma8().into_raw());
+                
         //println!("Image {i:04}/6572")
+    }
+
+    let seq = chunks(&pixels);
+    for s in seq {
+        *map.entry(s).or_default() += 1;
     }
 
     let mut heap = std::collections::BinaryHeap::<Reverse<Node>>::new();
     let mut idx = 1u32;
-    for (chunk, count) in &map {
+
+    let mut iter: Vec<_> = map.iter().collect();
+    iter.sort(); // otherwise, huff.h and huff.txt change each time...
+    for (chunk, count) in iter {
         heap.push(Reverse(Node {
             chk: *chunk,
             count: *count,
@@ -117,7 +122,7 @@ fn main() {
 
     let mut huff = HashMap::<usize, Vec<u8>>::new();
     gen_huff(heap.peek().unwrap().0.clone(), Vec::new(), &mut huff);
-    let mut estimate = frames.len();
+    let mut estimate = 0; //frames.len();
 
     let mut hufftxt = String::new();
     let mut iter: Vec<_> = huff.iter().collect();
@@ -133,6 +138,7 @@ fn main() {
     }
     println!("Estimated bit length: {estimate}");
     
+    /*
     let mut huffout = std::fs::File::create("huff.txt").unwrap();
     huffout.write_all(hufftxt.as_bytes()).unwrap();
 
@@ -165,4 +171,5 @@ fn main() {
     let res = bitvec.to_bytes();//get_bytes(bitvec);
     let mut out = std::fs::File::create("data.rle").unwrap();
     out.write_all(&res).unwrap();
+    */
 }
