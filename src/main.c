@@ -160,7 +160,7 @@ int main(int argc, char *argv[]) {
     color = 0xFFFF; // first frame black but at each read it inverts color
 
     for (size_t i=0;i<PROGRESS_SIZE;i++) {
-      *(progress+i) = 0xFE6F;
+      *(progress+i) = 0xFF57; // light yellow //0xFE6F;
     }
 
     if (progress == NULL) {
@@ -186,7 +186,7 @@ int main(int argc, char *argv[]) {
       for (size_t i=0;i<PROGRESS_BAR;i++) {
         *(progress
             +(WIDTH*i)
-            +(frame_index*WIDTH/FRAMES)) = 0xFDA6;
+            +(frame_index*WIDTH/FRAMES)) = 0xFDA6; // yellow
       }
       eadk_display_push_rect(progress_rect, progress);
 

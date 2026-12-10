@@ -6,6 +6,7 @@ Its goal is to make the actual 320x240 lossless Bad Apple!! run on a N0120 calcu
 For now, it runs on 15FPS (we could maybe make it 30FPS by optimizing further) and its size if ~2.08MiB.
 
 It has a yellow progress bar at the bottom, compile with `#define PROGRESS_BAR 0` and `const PROGRESS_BAR: usize = 0;` to get the "pure" version.
+To remove the loop, compile with `#define LOOPED 0`.
 
 Run `make [PLATFORM=device] run` to execute the program.
 Please note that `./epsilon.bin` does probably only work on Arch Linux.
