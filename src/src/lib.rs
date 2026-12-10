@@ -97,12 +97,14 @@ pub fn huffman_code<T: Eq + Hash + Display + Default + Ord + Copy>(
         estimate += v.len() * map[k] as usize;
     }
 
+    /*
     let mut huff_h = format!("{c_type} {c_function}() {{\n");
     gen_huff_h(heap.peek().unwrap().0.clone(), &mut huff_h);
     huff_h.push_str("}");
 
     let mut h_out = std::fs::File::create(out).unwrap();
     h_out.write_all(huff_h.as_bytes()).unwrap();
+    */
 
     (estimate, huff)
 }
