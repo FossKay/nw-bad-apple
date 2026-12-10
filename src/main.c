@@ -15,10 +15,11 @@
 #define HEIGHT 240
 #define FRAME_INTERVAL 67 // 15FPS
 #define FRAMES 3286       // 6572 / 2
-#define PROGRESS_BAR 8   // 10 pixels at bottom
+#define PROGRESS_BAR 8    // progress bar height
 #define SCREEN_SIZE WIDTH*(HEIGHT-PROGRESS_BAR) // 76800 without progress bar
 #define PROGRESS_SIZE WIDTH*PROGRESS_BAR
 #define HALF_SCREEN SCREEN_SIZE / 2
+#define LOOPED 1          // loop the animation
 
 const char eadk_app_name[]
 #if PLATFORM_DEVICE
@@ -139,13 +140,6 @@ int draw_block() {
 }
 
 int main(int argc, char *argv[]) {
-  // eadk_timing_msleep(3000); // useful for syncing video / testing
-  frame_index = 0;
-  read_index = 0;
-  bit_index = 7;
-  block_length = 0;
-  color = 0xFFFF; // first frame black but at each read it inverts color
-
   // define screen region and allocate space for pixel data
   // apps have access to ONLY 150KB OF HEAP (what?!)
   // we need to handle screen drawing in two steps
@@ -157,45 +151,54 @@ int main(int argc, char *argv[]) {
   progress_rect = (eadk_rect_t){0, HEIGHT - PROGRESS_BAR, WIDTH, PROGRESS_BAR};
   progress = (eadk_color_t *)malloc(PROGRESS_SIZE * sizeof(eadk_color_t));
 
-  for (size_t i=0;i<PROGRESS_SIZE;i++) {
-    *(progress+i) = 0xFE6F;
-  }
+  do {
+    // eadk_timing_msleep(3000); // useful for syncing video / testing
+    frame_index = 0;
+    read_index = 0;
+    bit_index = 7;
+    block_length = 0;
+    color = 0xFFFF; // first frame black but at each read it inverts color
 
-  if (progress == NULL) {
-    return 1;
-  }
+    for (size_t i=0;i<PROGRESS_SIZE;i++) {
+      *(progress+i) = 0xFE6F;
+    }
 
-  // iterate over each byte from input
-  while (frame_index < FRAMES) {
-    if (check_back()) {
+    if (progress == NULL) {
       return 1;
     }
-    // frame limiter
-    // https://nwagyu.org/reference/tutorial/8-frame-limiter.html#numworks-c-implementation
-    uint64_t timer = eadk_timing_millis();
 
-    // draw till next frame
-    if (draw_block() != 0) {
-      return 1;
-    };
+    // iterate over each byte from input
+    while (frame_index < FRAMES) {
+      if (check_back()) {
+        return 1;
+      }
+      // frame limiter
+      // https://nwagyu.org/reference/tutorial/8-frame-limiter.html#numworks-c-implementation
+      uint64_t timer = eadk_timing_millis();
 
-    // handle progress bar
-    frame_index++;
-    for (size_t i=0;i<PROGRESS_BAR;i++) {
-      *(progress
-          +(WIDTH*i)
-          +(frame_index*WIDTH/FRAMES)) = 0xFDA6;
+      // draw till next frame
+      if (draw_block() != 0) {
+        return 1;
+      };
+
+      // handle progress bar
+      frame_index++;
+      for (size_t i=0;i<PROGRESS_BAR;i++) {
+        *(progress
+            +(WIDTH*i)
+            +(frame_index*WIDTH/FRAMES)) = 0xFDA6;
+      }
+      eadk_display_push_rect(progress_rect, progress);
+
+      uint64_t frame_duration = eadk_timing_millis() - timer;
+      uint32_t sleep_time = FRAME_INTERVAL - frame_duration;
+
+      // prevent overflow if frame_duration is higher than FRAME_INTERVAL
+      if (sleep_time > FRAME_INTERVAL) {
+        sleep_time = 0;
+      }
+
+      eadk_timing_msleep(sleep_time);
     }
-    eadk_display_push_rect(progress_rect, progress);
-
-    uint64_t frame_duration = eadk_timing_millis() - timer;
-    uint32_t sleep_time = FRAME_INTERVAL - frame_duration;
-
-    // prevent overflow if frame_duration is higher than FRAME_INTERVAL
-    if (sleep_time > FRAME_INTERVAL) {
-      sleep_time = 0;
-    }
-
-    eadk_timing_msleep(sleep_time);
-  }
+  } while (LOOPED);
 }
