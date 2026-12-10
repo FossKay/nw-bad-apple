@@ -3,6 +3,8 @@ use std::io::Write;
 
 use badapplenumworks::huffman_code;
 
+const PROGRESS_BAR: usize = 8; // must match `../main.c`
+
 fn chunks(data: &[u8]) -> Vec<usize> {
     let mut last = data[0]; // 0 or 255
     let mut ln = 0;
@@ -30,7 +32,10 @@ fn main() {
 
     for i in &frames {
         let img = image::open(format!("frames2/frame{i:04}.png")).unwrap();
-        pixels.append(&mut img.into_luma8().into_raw());
+        let pix = img.into_luma8().into_raw();
+        for p in &pix[..320*(240-PROGRESS_BAR)] {
+            pixels.push(*p);
+        }
         //println!("Image {i:04}/6572")
     }
 

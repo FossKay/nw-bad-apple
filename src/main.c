@@ -1,3 +1,4 @@
+#include <stddef.h>
 #if PLATFORM_DEVICE
 #include "eadk_device.h"
 #endif
@@ -12,9 +13,11 @@
 
 #define WIDTH 320
 #define HEIGHT 240
-#define FRAME_INTERVAL 67         // 15FPS
-#define FRAMES 3286               // 6572 / 2
-#define SCREEN_SIZE WIDTH *HEIGHT // 76800
+#define FRAME_INTERVAL 67 // 15FPS
+#define FRAMES 3286       // 6572 / 2
+#define PROGRESS_BAR 8   // 10 pixels at bottom
+#define SCREEN_SIZE WIDTH*(HEIGHT-PROGRESS_BAR) // 76800 without progress bar
+#define PROGRESS_SIZE WIDTH*PROGRESS_BAR
 #define HALF_SCREEN SCREEN_SIZE / 2
 
 const char eadk_app_name[]
@@ -39,8 +42,10 @@ unsigned int read_index; // which byte of input are we reading
 uint8_t bit_index;       // which bit are we reading
 uint16_t frame_index;    // which frame we're on
 eadk_color_t *pixels;    // pointer to allocated pixel data space
+eadk_color_t *progress;  // progress bar data
 eadk_rect_t screen1;     // upper half of screen
 eadk_rect_t screen2;     // lower half of screen
+eadk_rect_t progress_rect; // progress bar
 eadk_color_t color;      // current matched prefix
 uint32_t block_length;   // for how many pixels to write
 
@@ -144,11 +149,19 @@ int main(int argc, char *argv[]) {
   // define screen region and allocate space for pixel data
   // apps have access to ONLY 150KB OF HEAP (what?!)
   // we need to handle screen drawing in two steps
-  screen1 = (eadk_rect_t){0, 0, WIDTH, HEIGHT / 2};
-  screen2 = (eadk_rect_t){0, HEIGHT / 2, WIDTH, HEIGHT / 2};
+  screen1 = (eadk_rect_t){0, 0, WIDTH, (HEIGHT - PROGRESS_BAR) / 2};
+  screen2 = (eadk_rect_t){0, (HEIGHT - PROGRESS_BAR) / 2, WIDTH, (HEIGHT - PROGRESS_BAR) / 2};
   pixels = (eadk_color_t *)malloc(HALF_SCREEN * sizeof(eadk_color_t));
 
-  if (pixels == NULL) {
+  // progress bar
+  progress_rect = (eadk_rect_t){0, HEIGHT - PROGRESS_BAR, WIDTH, PROGRESS_BAR};
+  progress = (eadk_color_t *)malloc(PROGRESS_SIZE * sizeof(eadk_color_t));
+
+  for (size_t i=0;i<PROGRESS_SIZE;i++) {
+    *(progress+i) = 0xFE6F;
+  }
+
+  if (progress == NULL) {
     return 1;
   }
 
@@ -165,7 +178,15 @@ int main(int argc, char *argv[]) {
     if (draw_block() != 0) {
       return 1;
     };
+
+    // handle progress bar
     frame_index++;
+    for (size_t i=0;i<PROGRESS_BAR;i++) {
+      *(progress
+          +(WIDTH*i)
+          +(frame_index*WIDTH/FRAMES)) = 0xFDA6;
+    }
+    eadk_display_push_rect(progress_rect, progress);
 
     uint64_t frame_duration = eadk_timing_millis() - timer;
     uint32_t sleep_time = FRAME_INTERVAL - frame_duration;
