@@ -1,4 +1,5 @@
 #include <stddef.h>
+#include <sys/types.h>
 #if PLATFORM_DEVICE
 #include "eadk_device.h"
 #endif
@@ -13,7 +14,7 @@
 
 #define WIDTH 320
 #define HEIGHT 240
-#define FRAME_INTERVAL 67 // 15FPS
+#define FPS 15
 #define FRAMES 3286       // 6572 / 2
 #define PROGRESS_BAR 8    // progress bar height
 #define SCREEN_SIZE WIDTH*(HEIGHT-PROGRESS_BAR) // 76800 without progress bar
@@ -49,6 +50,7 @@ eadk_rect_t screen2;     // lower half of screen
 eadk_rect_t progress_rect; // progress bar
 eadk_color_t color;      // current matched prefix
 uint32_t block_length;   // for how many pixels to write
+uint64_t start;          // first frame timing
 
 uint8_t check_back() {
   // handle back navigation
@@ -152,7 +154,6 @@ int main(int argc, char *argv[]) {
   progress = (eadk_color_t *)malloc(PROGRESS_SIZE * sizeof(eadk_color_t));
 
   do {
-    // eadk_timing_msleep(3000); // useful for syncing video / testing
     frame_index = 0;
     read_index = 0;
     bit_index = 7;
@@ -167,14 +168,13 @@ int main(int argc, char *argv[]) {
       return 1;
     }
 
+    start = eadk_timing_millis();
+
     // iterate over each byte from input
     while (frame_index < FRAMES) {
       if (check_back()) {
         return 1;
       }
-      // frame limiter
-      // https://nwagyu.org/reference/tutorial/8-frame-limiter.html#numworks-c-implementation
-      uint64_t timer = eadk_timing_millis();
 
       // draw till next frame
       if (draw_block() != 0) {
@@ -190,15 +190,15 @@ int main(int argc, char *argv[]) {
       }
       eadk_display_push_rect(progress_rect, progress);
 
-      uint64_t frame_duration = eadk_timing_millis() - timer;
-      uint32_t sleep_time = FRAME_INTERVAL - frame_duration;
+      uint64_t target_time = (1000*frame_index)/15;
+      uint64_t current_time = eadk_timing_millis() - start;
 
-      // prevent overflow if frame_duration is higher than FRAME_INTERVAL
-      if (sleep_time > FRAME_INTERVAL) {
-        sleep_time = 0;
+      // skip wait
+      if (current_time > target_time) {
+        continue;
       }
 
-      eadk_timing_msleep(sleep_time);
+      eadk_timing_msleep(target_time - current_time);
     }
   } while (LOOPED);
 }
