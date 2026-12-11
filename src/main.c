@@ -240,30 +240,27 @@ int main(int argc, char *argv[]) {
       eadk_display_push_rect(progress_rect, progress);
 #endif
 
-#if LYRICS
-        if (eadk_timing_millis() - start >= (lrc_line+1)->time) {
-          // size of a character: 7x14 (stylish ram visualization btw)
-          //eadk_display_push_rect((eadk_rect_t){ 0, 0, WIDTH, 14}, progress);
-          //eadk_display_push_rect((eadk_rect_t){ 0, 0, 7*4, 14}, progress+10000);
-          eadk_display_draw_string(
-              (++lrc_line)->content, (eadk_point_t){ 0, 0 }, 0,
-              (eadk_color_t)(0xFDA6), (eadk_color_t)(0xFF57));
-          lyrics_width = 7 * strlen(lrc_line->content);
-          remaining_width = WIDTH - lyrics_width;
-          not_lyrics_pix = realloc(not_lyrics_pix, remaining_width * 14 * sizeof(eadk_color_t));
-          if (not_lyrics_pix == NULL) { return 1; }
-        }
-#endif
-
       uint64_t target_time = (1000*frame_index)/FPS;
       uint64_t current_time = eadk_timing_millis() - start;
 
-      // skip wait
-      if (current_time > target_time) {
-        continue;
+      if (current_time < target_time) {
+        eadk_timing_msleep(target_time - current_time);
       }
 
-      eadk_timing_msleep(target_time - current_time);
+#if LYRICS
+      if (target_time >= (lrc_line+1)->time) {
+        // size of a character: 7x14 (stylish ram visualization btw)
+        //eadk_display_push_rect((eadk_rect_t){ 0, 0, WIDTH, 14}, progress);
+        //eadk_display_push_rect((eadk_rect_t){ 0, 0, 7*4, 14}, progress+10000);
+        eadk_display_draw_string(
+            (++lrc_line)->content, (eadk_point_t){ 0, 0 }, 0,
+            (eadk_color_t)(0xFDA6), (eadk_color_t)(0xFF57));
+        lyrics_width = 7 * strlen(lrc_line->content);
+        remaining_width = WIDTH - lyrics_width;
+        not_lyrics_pix = realloc(not_lyrics_pix, remaining_width * 14 * sizeof(eadk_color_t));
+        if (not_lyrics_pix == NULL) { return 1; }
+      }
+#endif
     }
   } while (LOOPED);
 }

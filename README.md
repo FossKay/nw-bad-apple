@@ -3,8 +3,9 @@
 This project is built over [https://github.com/jkozaka/NW-Bad-Apple].
 
 Its goal is to make the actual 320x240 lossless Bad Apple!! run on a N0120 calculator (the original project's external data file was too big).
-For now, it runs on 15FPS (we could maybe make it 30FPS by optimizing further) and its size if ~2.08MiB.
+For now, it runs on 15FPS (we could maybe make it 30FPS by optimizing further) and its size if ~2.05MiB.
 
+Configuration (you need to change `src/src/main.rs` too):
 - To remove the yellow progress bar at the bottom, compile with `#define PROGRESS_BAR 0` and `const PROGRESS_BAR: usize = 0;`.
 - To remove the loop, compile with `#define LOOPED 0`.
 - To remove the yellow lyrics, compile with `#define LYRICS 0`.
