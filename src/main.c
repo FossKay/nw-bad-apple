@@ -55,6 +55,10 @@ uint32_t block_length;   // for how many pixels to write
 uint64_t start;          // first frame timing
 
 #if LYRICS
+size_t lyrics_width; // lyrics line width
+size_t remaining_width; // remaining width after drawing lyrics line
+eadk_color_t *not_lyrics_pix; // data space for pixels next to lyrics
+
 struct lrc {
   uint64_t time;
   char* content;
@@ -104,7 +108,24 @@ int draw_block() {
                (HALF_SCREEN - pixel_index) * (sizeof(eadk_color_t)));
 
         // we reuse the same buffer (we're short on ram)
+#if LYRICS
+        for (size_t x=0;x<remaining_width;x++) {
+          for (size_t y=0;y<14;y++) {
+            // relative to pixels:
+            // x2 = x+lyrics_width, y2 = y
+            not_lyrics_pix[y*remaining_width+x] = pixels[y*WIDTH+x+lyrics_width];
+          }
+        }
+        eadk_display_push_rect(
+            (eadk_rect_t){lyrics_width, 0, remaining_width, 14},
+            not_lyrics_pix);
+        eadk_display_push_rect(
+            (eadk_rect_t){0, 14, WIDTH, (HEIGHT - PROGRESS_BAR) / 2 - 14},
+            pixels + (14 * WIDTH));
+#endif
+#if !LYRICS
         eadk_display_push_rect(screen1, pixels);
+#endif
 
         if (new_pixel_index >= SCREEN_SIZE) {
           // write in all the second half
@@ -145,9 +166,12 @@ int draw_block() {
     }
   }
 
+  /* always true
   if (pixel_index != SCREEN_SIZE) {
     return 1; // we messed up the decoding
   }
+  */
+
   eadk_display_push_rect(screen2, pixels);
 
   return 0;
@@ -164,10 +188,7 @@ int main(int argc, char *argv[]) {
 #if PROGRESS_BAR
   progress_rect = (eadk_rect_t){0, HEIGHT - PROGRESS_BAR, WIDTH, PROGRESS_BAR};
   progress = (eadk_color_t *)malloc(PROGRESS_SIZE * sizeof(eadk_color_t));
-#endif
-
-#if LYRICS
-  eadk_point_t lyrics_point = { 0, 0 };
+  if (progress == NULL) { return 1; }
 #endif
 
   do {
@@ -179,6 +200,13 @@ int main(int argc, char *argv[]) {
 
 #if LYRICS
     lrc_line = lyrics;
+    eadk_display_draw_string(
+        lrc_line->content, (eadk_point_t){ 0, 0 }, 0,
+        (eadk_color_t)(0xFDA6), (eadk_color_t)(0xFF57));
+    lyrics_width = 7 * strlen(lrc_line->content);
+    remaining_width = WIDTH - lyrics_width;
+    not_lyrics_pix = malloc(remaining_width * 14 * sizeof(eadk_color_t));
+    if (not_lyrics_pix == NULL) { return 1; }
 #endif
 
 #if PROGRESS_BAR
@@ -186,10 +214,6 @@ int main(int argc, char *argv[]) {
         *(progress+i) = 0xFF57; // light yellow //0xFE6F;
       }
 #endif
-
-    if (progress == NULL) {
-      return 1;
-    }
 
     start = eadk_timing_millis();
 
@@ -216,16 +240,23 @@ int main(int argc, char *argv[]) {
       eadk_display_push_rect(progress_rect, progress);
 #endif
 
+#if LYRICS
+        if (eadk_timing_millis() - start >= (lrc_line+1)->time) {
+          // size of a character: 7x14 (stylish ram visualization btw)
+          //eadk_display_push_rect((eadk_rect_t){ 0, 0, WIDTH, 14}, progress);
+          //eadk_display_push_rect((eadk_rect_t){ 0, 0, 7*4, 14}, progress+10000);
+          eadk_display_draw_string(
+              (++lrc_line)->content, (eadk_point_t){ 0, 0 }, 0,
+              (eadk_color_t)(0xFDA6), (eadk_color_t)(0xFF57));
+          lyrics_width = 7 * strlen(lrc_line->content);
+          remaining_width = WIDTH - lyrics_width;
+          not_lyrics_pix = realloc(not_lyrics_pix, remaining_width * 14 * sizeof(eadk_color_t));
+          if (not_lyrics_pix == NULL) { return 1; }
+        }
+#endif
+
       uint64_t target_time = (1000*frame_index)/FPS;
       uint64_t current_time = eadk_timing_millis() - start;
-
-#if LYRICS
-      if (current_time >= (lrc_line+1)->time) { lrc_line++; }
-
-      eadk_display_draw_string(
-          lrc_line->content, lyrics_point, 0,
-          (eadk_color_t)(0xFDA6), (eadk_color_t)(0xFF57));
-#endif
 
       // skip wait
       if (current_time > target_time) {
