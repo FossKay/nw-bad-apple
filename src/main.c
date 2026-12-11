@@ -15,12 +15,14 @@
 #define WIDTH 320
 #define HEIGHT 240
 #define FPS 15
-#define FRAMES 3286       // 6572 / 2
-#define PROGRESS_BAR 8    // progress bar height
+#define FRAMES 3286 // 6572 / 2
 #define SCREEN_SIZE WIDTH*(HEIGHT-PROGRESS_BAR) // 76800 without progress bar
 #define PROGRESS_SIZE WIDTH*PROGRESS_BAR
 #define HALF_SCREEN SCREEN_SIZE / 2
-#define LOOPED 1          // loop the animation
+
+#define PROGRESS_BAR 8 // progress bar height (0 for none)
+#define LYRICS 1       // show lyrics?
+#define LOOPED 1       // loop the animation
 
 const char eadk_app_name[]
 #if PLATFORM_DEVICE
@@ -52,6 +54,16 @@ eadk_color_t color;      // current matched prefix
 uint32_t block_length;   // for how many pixels to write
 uint64_t start;          // first frame timing
 
+#if LYRICS
+struct lrc {
+  uint64_t time;
+  char* content;
+};
+
+#include "lrc.h"
+struct lrc *lrc_line;
+#endif
+
 uint8_t check_back() {
   // handle back navigation
   eadk_keyboard_state_t keyboard = eadk_keyboard_scan();
@@ -72,7 +84,7 @@ uint8_t get_bit() {
   return bit;
 }
 
-#include "huff.h"
+#include "huff.h" // calls get_bit
 
 int draw_block() {
   uint32_t pixel_index = 0; // which pixel we're on, within a frame
@@ -149,9 +161,14 @@ int main(int argc, char *argv[]) {
   screen2 = (eadk_rect_t){0, (HEIGHT - PROGRESS_BAR) / 2, WIDTH, (HEIGHT - PROGRESS_BAR) / 2};
   pixels = (eadk_color_t *)malloc(HALF_SCREEN * sizeof(eadk_color_t));
 
-  // progress bar
+#if PROGRESS_BAR
   progress_rect = (eadk_rect_t){0, HEIGHT - PROGRESS_BAR, WIDTH, PROGRESS_BAR};
   progress = (eadk_color_t *)malloc(PROGRESS_SIZE * sizeof(eadk_color_t));
+#endif
+
+#if LYRICS
+  eadk_point_t lyrics_point = { 0, 0 };
+#endif
 
   do {
     frame_index = 0;
@@ -160,9 +177,15 @@ int main(int argc, char *argv[]) {
     block_length = 0;
     color = 0xFFFF; // first frame black but at each read it inverts color
 
-    for (size_t i=0;i<PROGRESS_SIZE;i++) {
-      *(progress+i) = 0xFF57; // light yellow //0xFE6F;
-    }
+#if LYRICS
+    lrc_line = lyrics;
+#endif
+
+#if PROGRESS_BAR
+      for (size_t i=0;i<PROGRESS_SIZE;i++) {
+        *(progress+i) = 0xFF57; // light yellow //0xFE6F;
+      }
+#endif
 
     if (progress == NULL) {
       return 1;
@@ -183,15 +206,26 @@ int main(int argc, char *argv[]) {
 
       // handle progress bar
       frame_index++;
+
+#if PROGRESS_BAR
       for (size_t i=0;i<PROGRESS_BAR;i++) {
         *(progress
             +(WIDTH*i)
             +(frame_index*WIDTH/FRAMES)) = 0xFDA6; // yellow
       }
       eadk_display_push_rect(progress_rect, progress);
+#endif
 
-      uint64_t target_time = (1000*frame_index)/15;
+      uint64_t target_time = (1000*frame_index)/FPS;
       uint64_t current_time = eadk_timing_millis() - start;
+
+#if LYRICS
+      if (current_time >= (lrc_line+1)->time) { lrc_line++; }
+
+      eadk_display_draw_string(
+          lrc_line->content, lyrics_point, 0,
+          (eadk_color_t)(0xFDA6), (eadk_color_t)(0xFF57));
+#endif
 
       // skip wait
       if (current_time > target_time) {
