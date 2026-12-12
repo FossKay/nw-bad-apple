@@ -23,6 +23,7 @@
 #define PROGRESS_BAR 8 // progress bar height (0 for none)
 #define LYRICS 1       // show lyrics?
 #define LOOPED 1       // loop the animation
+#define SPEEDUP 1      // playback speed
 
 const char eadk_app_name[]
 #if PLATFORM_DEVICE
@@ -241,7 +242,7 @@ int main(int argc, char *argv[]) {
 #endif
 
       uint64_t target_time = (1000*frame_index)/FPS;
-      uint64_t current_time = eadk_timing_millis() - start;
+      uint64_t current_time = (eadk_timing_millis() - start) * SPEEDUP;
 
       if (current_time < target_time) {
         eadk_timing_msleep(target_time - current_time);
@@ -262,5 +263,9 @@ int main(int argc, char *argv[]) {
       }
 #endif
     }
+
+#if LYRICS
+free(not_lyrics_pix);
+#endif
   } while (LOOPED);
 }
