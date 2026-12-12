@@ -48,51 +48,107 @@ fn lyrics() -> Vec<(u64, usize)> {
     res
 }
 
+fn tile_same_color(pix: &[u8], tilex: usize, tiley: usize, sizex: usize, sizey: usize) -> bool {
+    let idx = tiley * WIDTH + tilex;
+    let color = pix[idx];
+    for dx in 0..sizex {
+        for dy in 0..sizey {
+            if pix[idx + dy * WIDTH + dx] != color {
+                return false;
+            }
+        }
+    }
+    true
+}
+
+fn tile_compute(
+    pix: &[u8], map: &mut HashMap<u8, usize>,
+    map_4_3: &mut HashMap<u16, usize>, est: &mut usize,
+    tilex: usize, tiley: usize,
+    sizex: usize, sizey: usize
+) {
+    let halfsizex = sizex/2;
+    let halfsizey = sizey/2;
+    let mut res = 0;
+    *est+=1;
+    for x in 0..2 {
+        for y in 0..2 {
+            res <<= 1;
+            let new_x = tilex + x * halfsizex;
+            let new_y = tiley + y * halfsizey;
+            if tile_same_color(pix, new_x, new_y, halfsizex, halfsizey) {
+                res^=1;
+            } else {
+                let mut res2 = 0;
+                if halfsizex==4 {
+                    // stop recursion
+                    for dx in 0..4 {
+                        for dy in 0..3 {
+                            res2<<=1;
+                            if pix[(new_y + dy) * WIDTH + (new_x + dx)] == 255 {
+                                res2^=1;
+                            }
+                        }
+                    }
+                    *map_4_3.entry(res2).or_default()+=1;
+                } else {
+                    tile_compute(pix, map, map_4_3, est, new_x, new_y, halfsizex, halfsizey);
+                }
+            }
+        }
+    }
+    if res==0 {
+        *est += 1;
+    } else {
+        *map.entry(res).or_default() += 1;
+    }
+}
+
 fn main() {
     let total_frames = 6572;
-    let mut map = HashMap::<usize, usize>::new();
     let frames: Vec<_> = (1..total_frames + 1).step_by(2).collect();
-    let mut pixels = Vec::<u8>::new();
+
+    let mut map_big = HashMap::<u8, usize>::new();
+    let mut map_4_3 = HashMap::<u16, usize>::new();
+    /*let mut map_8_6 = HashMap::<u8, usize>::new();
+    let mut map_16_12 = HashMap::<u8, usize>::new();
+    let mut map_32_24 = HashMap::<u8, usize>::new();
+    let mut map_64_48 = HashMap::<u8, usize>::new();*/
+
+    //let mut pixels = Vec::<u8>::new();
+    let mut estimate: usize = 0;
+    /*
+    TODO: lyrics optimizations
     let lrc = if LYRICS {
         lyrics()
     } else { Vec::new() };
     let mut idx = 0usize;
+    TODO: progress bar optimizations
+    */
 
-    for (real_i, i) in frames.iter().enumerate() {
+    for (_real_i, i) in frames.iter().enumerate() {
+        // screen is 320x240:
+        // 4x3/8x6/16x12/32x24/64x48
         let img = image::open(format!("frames2/frame{i:04}.png")).unwrap();
-        let mut pix = img.into_luma8().into_raw();
-        // match exactly the behaviour of `main.c`
-        if LYRICS {
-            let ms = (real_i * 1000 / FPS) as u64;
-            if ms >= lrc[idx+1].0 {
-                idx += 1;
+        let pix = img.into_luma8().into_raw();
+        for x in (0..WIDTH).step_by(64) {
+            for y in (0..HEIGHT).step_by(48) {
+                tile_compute(
+                    &pix, &mut map_big, &mut map_4_3,
+                    &mut estimate, x, y, 64, 48
+                );                
             }
-            let txt_size = 7*lrc[idx].1; // char width
-
-            for y in 0..14 { // character height
-                // 00001 with txt_size = 4 becomes 11111
-                for x in 0..txt_size {
-                    // get x,y: y*WIDTH+x
-                    pix[y*WIDTH+x] = pix[y*WIDTH+txt_size];
-                }
-            }
-        }
-
-        for p in &pix[..WIDTH*(HEIGHT-PROGRESS_BAR)] {
-            pixels.push(*p);
         }
     }
 
-    let seq = chunks(&pixels);
-    for s in &seq {
-        *map.entry(*s).or_default() += 1;
-    }
+    let (est1, _) = huffman_code::<u8>(&map_big, "uint8_t", "decode_huff_map_big", "huff.h");
+    let (est2, _) = huffman_code::<u16>(&map_4_3, "uint16_t", "decode_huff_map_4_3", "huff2.h");
 
-    let (estimate, huff) = huffman_code::<usize>(&map, "uint32_t", "decode_huffman", "huff.h");
+    estimate += est1 + est2;
 
     println!("Estimated size: {estimate}");
 
-    let mut bitvec = bit_vec::BitVec::from_elem(estimate, false);
+    /*let mut bitvec = bit_vec::BitVec::from_elem(estimate, false);
     let mut idx = 0usize;
 
     for s in &seq {
@@ -105,5 +161,5 @@ fn main() {
 
     let res = bitvec.to_bytes();
     let mut out = std::fs::File::create("data.rle").unwrap();
-    out.write_all(&res).unwrap();
+    out.write_all(&res).unwrap();*/
 }
