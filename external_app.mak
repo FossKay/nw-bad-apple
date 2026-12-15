@@ -12,7 +12,7 @@ else
 
 	CC = gcc
 	GDB = gdb --args
-	SIMULATOR_FILENAME := ./epsilon.bin
+	SIMULATOR_FILENAME := $(shell cat ./simulator)
 
   LINK_GC = 0
   LTO = 0

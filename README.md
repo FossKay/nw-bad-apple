@@ -11,7 +11,7 @@ Configuration (you need to change `src/src/main.rs` too):
 - To remove the yellow lyrics, compile with `#define LYRICS 0`.
 
 Run `make [PLATFORM=device] run` to execute the program.
-Please note that `./epsilon.bin` does probably only work on Arch Linux (btw).
+You need to create `<root>/simulator` that points to the epsilon executable (example: `./epsilon_arch.bin` for Arch Linux).
 
 You can also go to `numworks.com/apps` and upload the `.NWA` then the `.RLE` from the latest release.
 
