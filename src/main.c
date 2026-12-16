@@ -76,15 +76,10 @@ uint8_t check_back() {
 }
 
 uint8_t get_bit() {
-  uint8_t byte = eadk_external_data[read_index];
-  uint8_t bit = (byte >> bit_index) & 1;
-  bit_index--;
-
-  // int overflow
-  if (bit_index == 255) {
-    bit_index = 7;
-    read_index++;
-  }
+  uint8_t bit = (
+      eadk_external_data[read_index / 8]
+      >> (7 - (read_index % 8))) & 1;
+  read_index++;
 
   return bit;
 }
