@@ -5,13 +5,17 @@ if (get_bit()) {
 return 12;
 } else {
 if (get_bit()) {
-return 13;
-} else {
 if (get_bit()) {
 return 6;
 } else {
-return 9;
+if (get_bit()) {
+return 1;
+} else {
+return 8;
 }
+}
+} else {
+return 13;
 }
 }
 } else {
@@ -23,30 +27,30 @@ return 14;
 }
 } else {
 if (get_bit()) {
-return 10;
-} else {
-return 5;
-}
-}
-}
+if (get_bit()) {
+return 9;
 } else {
 if (get_bit()) {
-if (get_bit()) {
-if (get_bit()) {
-if (get_bit()) {
-if (get_bit()) {
-return 8;
+return 0;
 } else {
 return 15;
 }
+}
 } else {
-return 4;
+return 10;
+}
+}
 }
 } else {
 if (get_bit()) {
-return 2;
+if (get_bit()) {
+if (get_bit()) {
+return 5;
 } else {
-return 1;
+if (get_bit()) {
+return 4;
+} else {
+return 2;
 }
 }
 } else {

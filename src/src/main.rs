@@ -97,17 +97,19 @@ fn tile_compute(
     sizex: usize,
     sizey: usize,
 ) {
+    //println!("{}at {tilex};{tiley}: {sizex}x{sizey}", " ".repeat(64/sizex-1));
     let halfsizex = sizex / 2;
     let halfsizey = sizey / 2;
     let mut res = 0;
-    *est += 1;
+
     for x in 0..2 {
         for y in 0..2 {
             res <<= 1;
             let new_x = tilex + x * halfsizex;
             let new_y = tiley + y * halfsizey;
             if tile_same_color(pix, new_x, new_y, halfsizex, halfsizey) {
-                res ^= 1;
+                res ^= 1; // tile of same color
+                *est += 1; // what color?
             } else {
                 let mut res2 = 0;
                 if halfsizex == 4 {
@@ -120,7 +122,7 @@ fn tile_compute(
                             }
                         }
                     }
-                    *map_4_3.entry(res2).or_default() += 1;
+                    *map_4_3.entry(res2).or_default() += 1; // tile content
                 } else {
                     tile_compute(
                         pix, map_4_3,
@@ -128,22 +130,19 @@ fn tile_compute(
                         map_32_24, map_64_48,
                         est, new_x, new_y,
                         halfsizex, halfsizey
-                    );
+                    ); // recursion
                 }
             }
         }
     }
-    if res == 0 {
-        *est += 1;
-    } else {
-        *(match sizex {
-            64 => map_64_48,
-            32 => map_32_24,
-            16 => map_16_12,
-            8 => map_8_6,
-            _ => unreachable!()
-        }).entry(res).or_default() += 1;
-    }
+    // TODO: 64x48 fill color flag
+    *(match sizex {
+        64 => map_64_48,
+        32 => map_32_24,
+        16 => map_16_12,
+        8 => map_8_6,
+        _ => unreachable!()
+    }).entry(res).or_default() += 1; // sub-tiles mask
 }
 
 fn main() {

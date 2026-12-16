@@ -6,34 +6,44 @@ return 12;
 } else {
 if (get_bit()) {
 if (get_bit()) {
+return 4;
+} else {
+return 2;
+}
+} else {
+if (get_bit()) {
 return 1;
 } else {
 return 8;
 }
+}
+}
 } else {
+if (get_bit()) {
+if (get_bit()) {
 return 11;
-}
-}
 } else {
-if (get_bit()) {
-if (get_bit()) {
 return 13;
+}
 } else {
+if (get_bit()) {
 return 14;
-}
 } else {
-if (get_bit()) {
 return 7;
+}
+}
+}
 } else {
+if (get_bit()) {
+if (get_bit()) {
+if (get_bit()) {
 return 10;
-}
-}
+} else {
+return 5;
 }
 } else {
 if (get_bit()) {
-if (get_bit()) {
-if (get_bit()) {
-return 5;
+return 0;
 } else {
 if (get_bit()) {
 if (get_bit()) {
@@ -44,12 +54,6 @@ return 15;
 } else {
 return 6;
 }
-}
-} else {
-if (get_bit()) {
-return 4;
-} else {
-return 2;
 }
 }
 } else {

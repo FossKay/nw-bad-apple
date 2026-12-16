@@ -1,5 +1,3 @@
-#include <stddef.h>
-#include <sys/types.h>
 #if PLATFORM_DEVICE
 #include "eadk_device.h"
 #endif
@@ -43,7 +41,7 @@ struct huffman {
   uint8_t code_length;
 }; // TODO: bit-pack
 
-unsigned int read_index; // which byte of input are we reading
+uint32_t read_index; // which byte of input are we reading
 uint8_t bit_index;       // which bit are we reading
 uint16_t frame_index;    // which frame we're on
 eadk_color_t *pixels;    // pointer to allocated pixel data space
@@ -76,15 +74,10 @@ uint8_t check_back() {
 }
 
 uint8_t get_bit() {
-  uint8_t byte = eadk_external_data[read_index];
-  uint8_t bit = (byte >> bit_index) & 1;
-  bit_index--;
-
-  // int overflow
-  if (bit_index == 255) {
-    bit_index = 7;
-    read_index++;
-  }
+  uint8_t bit = (
+      eadk_external_data[read_index / 8]
+      >> (7 - (read_index % 8))) & 1;
+  read_index++;
 
   return bit;
 }
