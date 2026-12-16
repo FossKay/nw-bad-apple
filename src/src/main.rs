@@ -5,30 +5,8 @@ use badapplenumworks::huffman_code;
 
 const WIDTH: usize = 320;
 const HEIGHT: usize = 240;
-const FPS: usize = 15;
-const LYRICS: bool = true;
-const PROGRESS_BAR: usize = 8; // must match `../main.c`
 
-fn chunks(data: &[u8]) -> Vec<usize> {
-    let mut last = data[0]; // 0 or 255
-    let mut ln = 0;
-    let mut res = Vec::<usize>::new();
-
-    for d in data {
-        if *d == last {
-            ln += 1;
-        } else {
-            res.push(ln);
-            last = *d;
-            ln = 1;
-        }
-    }
-    res.push(ln);
-
-    res
-}
-
-fn lyrics() -> Vec<(u64, usize)> {
+/*fn lyrics() -> Vec<(u64, usize)> {
     // this function is actually like translated from python :/
     let lyrics = std::fs::read_to_string("bad_apple.lrc").unwrap();
     let mut res = Vec::new();
@@ -69,7 +47,7 @@ fn lyrics() -> Vec<(u64, usize)> {
         res.push((ms, text_len))
     }
     res
-}
+}*/
 
 fn tile_same_color(pix: &[u8], tilex: usize, tiley: usize, sizex: usize, sizey: usize) -> bool {
     let idx = tiley * WIDTH + tilex;
@@ -114,8 +92,8 @@ fn tile_compute(
                 let mut res2 = 0;
                 if halfsizex == 4 {
                     // stop recursion
-                    for dx in 0..4 {
-                        for dy in 0..3 {
+                    for dy in 0..3 {
+                        for dx in 0..4 {
                             res2 <<= 1;
                             if pix[(new_y + dy) * WIDTH + (new_x + dx)] == 255 {
                                 res2 ^= 1;
@@ -145,6 +123,78 @@ fn tile_compute(
     }).entry(res).or_default() += 1; // sub-tiles mask
 }
 
+fn push_bits(
+    vec: &mut bit_vec::BitVec,
+    data: &[u8],
+    idx: &mut usize,
+) {
+    for d in data {
+        vec.set(*idx, *d != 0);
+        *idx += 1;
+    }
+}
+
+fn tile_compute2(
+    pix: &[u8],
+    idx: &mut usize,
+    bitvec: &mut bit_vec::BitVec,
+    h43: &HashMap<u16, Vec<u8>>,
+    h86: &HashMap<u8, Vec<u8>>,
+    h1612: &HashMap<u8, Vec<u8>>,
+    h3224: &HashMap<u8, Vec<u8>>,
+    h6448: &HashMap<u8, Vec<u8>>,
+    tilex: usize,
+    tiley: usize,
+    sizex: usize,
+    sizey: usize,
+) {
+    let halfsizex = sizex / 2;
+    let halfsizey = sizey / 2;
+    let mut res = 0;
+    let mut colors: Vec<u8> = Vec::new();
+
+    for x in 0..2 {
+        for y in 0..2 {
+            res <<= 1;
+            let new_x = tilex + x * halfsizex;
+            let new_y = tiley + y * halfsizey;
+            if tile_same_color(pix, new_x, new_y, halfsizex, halfsizey) {
+                res ^= 1; // tile of same color
+                colors.push(pix[new_y * WIDTH + new_x] / 255); // could keep 0/255
+            } else {
+                if halfsizex == 4 {
+                    let mut res2 = 0;
+                    // stop recursion
+                    for dy in 0..3 {
+                        for dx in 0..4 {
+                            res2 <<= 1;
+                            if pix[(new_y + dy) * WIDTH + (new_x + dx)] == 255 {
+                                res2 ^= 1;
+                            }
+                        }
+                    }
+                    push_bits(bitvec, &h43[&res2], idx); // tile content
+                } else {
+                    tile_compute2(
+                        pix, idx, bitvec,
+                        h43, h86, h1612, h3224, h6448,
+                        new_x, new_y, halfsizex, halfsizey,
+                    )
+                }
+            }
+        }
+    }
+
+    push_bits(bitvec, &(match sizex {
+        64 => h6448,
+        32 => h3224,
+        16 => h1612,
+        8 => h86,
+        _ => unreachable!(),
+    }).get(&res).unwrap(), idx);
+    push_bits(bitvec, &colors, idx);
+}
+
 fn main() {
     let total_frames = 6572;
     let frames: Vec<_> = (1..total_frames + 1).step_by(2).collect();
@@ -155,16 +205,7 @@ fn main() {
     let mut map_32_24 = HashMap::<u8, usize>::new();
     let mut map_64_48 = HashMap::<u8, usize>::new();
 
-    //let mut pixels = Vec::<u8>::new();
     let mut estimate: usize = 0;
-    /*
-    TODO: lyrics optimizations
-    let lrc = if LYRICS {
-        lyrics()
-    } else { Vec::new() };
-    let mut idx = 0usize;
-    TODO: progress bar optimizations
-    */
 
     for (_real_i, i) in frames.iter().enumerate() {
         // screen is 320x240:
@@ -190,26 +231,35 @@ fn main() {
         }
     }
 
-    let (est1, _) = huffman_code::<u16>(&map_4_3, "uint16_t", "decode_huff_map_4_3", "huff.h");
-    let (est2, _) = huffman_code::<u8>(&map_8_6, "uint8_t", "decode_huff_map_8_6", "huff2.h");
-    let (est3, _) = huffman_code::<u8>(&map_16_12, "uint8_t", "decode_huff_map_16_12", "huff3.h");
-    let (est4, _) = huffman_code::<u8>(&map_32_24, "uint8_t", "decode_huff_map_32_24", "huff4.h");
-    let (est5, _) = huffman_code::<u8>(&map_64_48, "uint8_t", "decode_huff_map_64_48", "huff5.h");
+    let (est1, h43) = huffman_code::<u16>(&map_4_3, "uint16_t", "decode_huff_map_4_3", "huff.h");
+    let (est2, h86) = huffman_code::<u8>(&map_8_6, "uint8_t", "decode_huff_map_8_6", "huff2.h");
+    let (est3, h1612) = huffman_code::<u8>(&map_16_12, "uint8_t", "decode_huff_map_16_12", "huff3.h");
+    let (est4, h3224) = huffman_code::<u8>(&map_32_24, "uint8_t", "decode_huff_map_32_24", "huff4.h");
+    let (est5, h6448) = huffman_code::<u8>(&map_64_48, "uint8_t", "decode_huff_map_64_48", "huff5.h");
 
     estimate += est1 + est2 + est3 + est4 + est5;
 
     println!("Estimated size: {estimate}");
 
-    let /*mut*/ bitvec = bit_vec::BitVec::from_elem(estimate, false);
-    /*let mut idx = 0usize;
-
-    for s in &seq {
-        for k in &huff[&s] {
-            bitvec.set(idx, *k == 1);
-            idx += 1;
+    let mut bitvec = bit_vec::BitVec::from_elem(estimate, false);
+    let mut idx = 0usize;
+    
+    for (_real_i, i) in frames.iter().enumerate() {
+        // screen is 320x240:
+        // 4x3/8x6/16x12/32x24/64x48
+        let img = image::open(format!("frames2/frame{i:04}.png")).unwrap();
+        let pix = img.into_luma8().into_raw();
+        for x in (0..WIDTH).step_by(64) {
+            for y in (0..HEIGHT).step_by(48) {
+                tile_compute2(
+                    &pix, &mut idx, &mut bitvec,
+                    &h43, &h86, &h1612, &h3224, &h6448,
+                    x, y, 64, 48
+                )
+            }
         }
     }
-    println!("Actual bit length: {}", idx);*/
+    println!("Actual bit length: {}", idx);
 
     let res = bitvec.to_bytes();
     let mut out = std::fs::File::create("data.rle").unwrap();

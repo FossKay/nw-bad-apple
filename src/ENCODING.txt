@@ -28,7 +28,7 @@ x: 1 -> 0 {
     } else {
       if halfsizex == 4 {
         tile = decode_huff_map_4_3()
-        // bits: {0;0}{0;1}{0;2}{1;0}...{3;2}
+        // bits: {0;0}{1;0}...{3;2}
         // display
       } else {
         tile_compute(new_x, new_y, halfsizex, halfsizey)
