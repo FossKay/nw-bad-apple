@@ -99,7 +99,7 @@ void tile_compute(size_t tilex, size_t tiley, size_t sizex, size_t sizey) {
           // stop recursion
           uint16_t tile = decode_huff_map_4_3();
           for(size_t i=0;i<12;i++) {
-            tile4_3[i] = (tile >> (11 - i)) & 1;
+            tile4_3[i] = ((tile >> (11 - i)) & 1) * 0xFFFF;
           }
           eadk_display_push_rect((eadk_rect_t){newx,newy,4,3}, tile4_3);
         } else {
