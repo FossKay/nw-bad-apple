@@ -86,10 +86,11 @@ void tile_compute(size_t tilex, size_t tiley, size_t sizex, size_t sizey) {
   // read additional info
   for (uint8_t x=2;x--;) {
     for (uint8_t y=2;y--;) {
-      size_t newx = tilex + x * halfsizex;
-      size_t newy = tiley + y * halfsizey;
       uint8_t bit = res & 1;
       res >>= 1; // res /= 2
+      size_t newx = tilex + x * halfsizex;
+      size_t newy = tiley + y * halfsizey;
+
       if(bit) {
         // calls get_bit internally
         draw_same_color(newx, newy, halfsizex, halfsizey);

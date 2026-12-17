@@ -179,9 +179,10 @@ fn tile_compute2(
 
             let newx = tilex + x * halfsizex;
             let newy = tiley + y * halfsizey;
+            //println!("(x;y) {x};{y} at {tilex};{tiley} {sizex}x{sizey}");
             //println!("{}{}", bit==1, tile_same_color(pix, newx, newy, halfsizex, halfsizey));
 
-            if bit == 0 {
+            if bit == 1 {
                 // push color
                 bitvec.set(*idx, pix[newy * WIDTH + newx] == 255);
                 *idx += 1;
