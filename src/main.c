@@ -70,6 +70,8 @@ void draw_same_color(size_t x, size_t y, size_t sizex, size_t sizey) {
 void tile_compute(size_t tilex, size_t tiley, size_t sizex, size_t sizey) {
   size_t halfsizex = sizex / 2;
   size_t halfsizey = sizey / 2;
+
+  // read bit mask
   uint8_t res;
   if (sizex==64) {
     res=decode_huff_map_64_48();
@@ -81,6 +83,7 @@ void tile_compute(size_t tilex, size_t tiley, size_t sizex, size_t sizey) {
     res=decode_huff_map_8_6();
   };
 
+  // read additional info
   for (uint8_t x=2;x--;) {
     for (uint8_t y=2;y--;) {
       size_t newx = tilex + x * halfsizex;
@@ -88,9 +91,11 @@ void tile_compute(size_t tilex, size_t tiley, size_t sizex, size_t sizey) {
       uint8_t bit = res & 1;
       res >>= 1; // res /= 2
       if(bit) {
+        // calls get_bit internally
         draw_same_color(newx, newy, halfsizex, halfsizey);
       } else {
         if(halfsizex == 4) {
+          // stop recursion
           uint16_t tile = decode_huff_map_4_3();
           for(size_t i=0;i<12;i++) {
             tile4_3[i] = (tile >> (11 - i)) & 1;

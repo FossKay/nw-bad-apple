@@ -89,8 +89,8 @@ fn tile_compute(
                 res ^= 1; // tile of same color
                 *est += 1; // what color?
             } else {
-                let mut res2 = 0;
                 if halfsizex == 4 {
+                    let mut res2 = 0;
                     // stop recursion
                     for dy in 0..3 {
                         for dx in 0..4 {
@@ -150,17 +150,41 @@ fn tile_compute2(
 ) {
     let halfsizex = sizex / 2;
     let halfsizey = sizey / 2;
-    let mut res = 0;
-    let mut colors: Vec<u8> = Vec::new();
 
+    // push bit mask
+    let mut res = 0;
     for x in 0..2 {
         for y in 0..2 {
             res <<= 1;
             let new_x = tilex + x * halfsizex;
             let new_y = tiley + y * halfsizey;
             if tile_same_color(pix, new_x, new_y, halfsizex, halfsizey) {
-                res ^= 1; // tile of same color
-                colors.push(pix[new_y * WIDTH + new_x] / 255); // could keep 0/255
+                res ^= 1;
+            }
+        }
+    }
+    push_bits(bitvec, &(match sizex {
+        64 => h6448,
+        32 => h3224,
+        16 => h1612,
+        8 => h86,
+        _ => unreachable!(),
+    }).get(&res).unwrap(), idx);
+
+    // recursion + push additional info
+    for x in (0..2).rev() {
+        for y in (0..2).rev() {
+            let bit = res & 1;
+            res >>= 1; // res /= 2
+
+            let newx = tilex + x * halfsizex;
+            let newy = tiley + y * halfsizey;
+            //println!("{}{}", bit==1, tile_same_color(pix, newx, newy, halfsizex, halfsizey));
+
+            if bit == 0 {
+                // push color
+                bitvec.set(*idx, pix[newy * WIDTH + newx] == 255);
+                *idx += 1;
             } else {
                 if halfsizex == 4 {
                     let mut res2 = 0;
@@ -168,7 +192,7 @@ fn tile_compute2(
                     for dy in 0..3 {
                         for dx in 0..4 {
                             res2 <<= 1;
-                            if pix[(new_y + dy) * WIDTH + (new_x + dx)] == 255 {
+                            if pix[(newy + dy) * WIDTH + (newx + dx)] == 255 {
                                 res2 ^= 1;
                             }
                         }
@@ -178,21 +202,12 @@ fn tile_compute2(
                     tile_compute2(
                         pix, idx, bitvec,
                         h43, h86, h1612, h3224, h6448,
-                        new_x, new_y, halfsizex, halfsizey,
+                        newx, newy, halfsizex, halfsizey,
                     )
                 }
             }
         }
     }
-
-    push_bits(bitvec, &(match sizex {
-        64 => h6448,
-        32 => h3224,
-        16 => h1612,
-        8 => h86,
-        _ => unreachable!(),
-    }).get(&res).unwrap(), idx);
-    push_bits(bitvec, &colors, idx);
 }
 
 fn main() {
