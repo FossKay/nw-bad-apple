@@ -220,6 +220,8 @@ fn main() {
     let mut map_16_12 = HashMap::<u8, usize>::new();
     let mut map_32_24 = HashMap::<u8, usize>::new();
     let mut map_64_48 = HashMap::<u8, usize>::new();
+    // 5x5 = u25
+    let mut bigmap = HashMap::<u32, usize>::new();
 
     let mut estimate: usize = 0;
 
@@ -228,23 +230,32 @@ fn main() {
         // 4x3/8x6/16x12/32x24/64x48
         let img = image::open(format!("frames2/frame{i:04}.png")).unwrap();
         let pix = img.into_luma8().into_raw();
+
+        let mut res = 0;
         for x in (0..WIDTH).step_by(64) {
             for y in (0..HEIGHT).step_by(48) {
-                tile_compute(
-                    &pix,
-                    &mut map_4_3,
-                    &mut map_8_6,
-                    &mut map_16_12,
-                    &mut map_32_24,
-                    &mut map_64_48,
-                    &mut estimate,
-                    x,
-                    y,
-                    64,
-                    48,
-                );
+                res <<= 1;
+                if tile_same_color(&pix, x, y, 64, 48) {
+                    res |= 1;
+                    estimate += 1;
+                } else {
+                    tile_compute(
+                        &pix,
+                        &mut map_4_3,
+                        &mut map_8_6,
+                        &mut map_16_12,
+                        &mut map_32_24,
+                        &mut map_64_48,
+                        &mut estimate,
+                        x,
+                        y,
+                        64,
+                        48,
+                    );
+                }
             }
         }
+        *bigmap.entry(res).or_default() += 1;
     }
 
     let (est1, h43) = huffman_code::<u16>(&map_4_3, "uint16_t", "decode_huff_map_4_3", "huff.h");
@@ -252,8 +263,9 @@ fn main() {
     let (est3, h1612) = huffman_code::<u8>(&map_16_12, "uint8_t", "decode_huff_map_16_12", "huff3.h");
     let (est4, h3224) = huffman_code::<u8>(&map_32_24, "uint8_t", "decode_huff_map_32_24", "huff4.h");
     let (est5, h6448) = huffman_code::<u8>(&map_64_48, "uint8_t", "decode_huff_map_64_48", "huff5.h");
+    let (est6, bighuff) = huffman_code::<u32>(&bigmap, "uint32_t", "decode_huff_map_64_48", "huff5.h");
 
-    estimate += est1 + est2 + est3 + est4 + est5;
+    estimate += est1 + est2 + est3 + est4 + est5 + est6;
 
     println!("Estimated size: {estimate}");
 
@@ -265,13 +277,30 @@ fn main() {
         // 4x3/8x6/16x12/32x24/64x48
         let img = image::open(format!("frames2/frame{i:04}.png")).unwrap();
         let pix = img.into_luma8().into_raw();
+
+        let mut res = 0;
         for x in (0..WIDTH).step_by(64) {
             for y in (0..HEIGHT).step_by(48) {
-                tile_compute2(
-                    &pix, &mut idx, &mut bitvec,
-                    &h43, &h86, &h1612, &h3224, &h6448,
-                    x, y, 64, 48
-                )
+                res <<= 1;
+                if tile_same_color(&pix, x, y, 64, 48) {
+                    res |= 1;
+                }
+            }
+        }
+        push_bits(&mut bitvec, &bighuff[&res], &mut idx);
+
+        for x in (0..WIDTH).step_by(64) {
+            for y in (0..HEIGHT).step_by(48) {
+                if tile_same_color(&pix, x, y, 64, 48) {
+                    bitvec.set(idx, pix[y * WIDTH + x] == 255);
+                    idx += 1;
+                } else {
+                    tile_compute2(
+                        &pix, &mut idx, &mut bitvec,
+                        &h43, &h86, &h1612, &h3224, &h6448,
+                        x, y, 64, 48
+                    )
+                }
             }
         }
     }
