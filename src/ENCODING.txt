@@ -1,0 +1,39 @@
+Iter 64x48 tiles:
+x: 0, y: 0
+x: 0, y: 48
+...
+x: 64, y: 0
+x: 64, y: 48
+...
+x: 256, y: 192
+
+For each one, call:
+tile_compute(x, y, 64, 48)
+
+Then, inside of tile_compute:
+
+halfsizex = sizex / 2
+halfsizey = sizey / 2
+
+res = decode_huff_map_*_*
+
+x: 1 -> 0 {
+  y: 1 -> 0 {
+    bit = res & 1
+    res >>= 1
+    new_x = tilex + x * halfsizex
+    new_y = tiley + y * halfsizey
+    if bit {
+      draw_same_color(read_bit() * 0xFFFF, new_x, new_y, halfsizex, halfsizey)
+    } else {
+      if halfsizex == 4 {
+        tile = decode_huff_map_4_3()
+        // bits: {0;0}{1;0}...{3;2}
+        // display
+      } else {
+        tile_compute(new_x, new_y, halfsizex, halfsizey)
+      }
+    }
+  }
+}
+
