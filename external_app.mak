@@ -70,6 +70,7 @@ build: $(BUILD_DIR)/$(APP_NAME).nwa
 .PHONY: run
 run: $(BUILD_DIR)/$(APP_NAME).nwa $(EXTERNAL_DATA)
 	@echo "INSTALL $<"
+	arm-none-eabi-strip --strip-debug output/device/bad_apple.nwa
 	$(Q) $(NWLINK) install-nwa $(EXTERNAL_DATA_INPUT) $<
 
 $(BUILD_DIR)/%.bin: $(BUILD_DIR)/%.nwa $(EXTERNAL_DATA)

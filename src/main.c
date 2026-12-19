@@ -111,7 +111,7 @@ void tile_compute(size_t tilex, size_t tiley, size_t sizex, size_t sizey) {
   }
 }
 
-int draw_screen() {
+void draw_screen() {
   uint32_t res = decode_huff_map_big();
   // hacky af
   for(size_t x=WIDTH-64;x+64;x-=64) {
@@ -126,8 +126,6 @@ int draw_screen() {
       }
     }
   }
-
-  return 0;
 }
 
 int main(int argc, char *argv[]) {
@@ -149,9 +147,7 @@ int main(int argc, char *argv[]) {
       }
 
       // draw till next frame
-      if (draw_screen() != 0) {
-        return 1;
-      };
+      draw_screen();
 
       // handle progress bar
       frame_index++;
