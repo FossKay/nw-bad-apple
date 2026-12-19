@@ -231,14 +231,22 @@ fn main() {
     let mut map_64_48 = HashMap::<u8, usize>::new();
     // 5x5 = u25
     let mut bigmap = HashMap::<u32, usize>::new();
+    let mut pixes = Vec::<Vec<u8>>::new();
 
     let mut estimate: usize = 0;
 
-    for (_real_i, i) in frames.iter().enumerate() {
+    for (real_i, i) in frames.iter().enumerate() {
         // screen is 320x240:
         // 4x3/8x6/16x12/32x24/64x48
         let img = image::open(format!("frames2/frame{i:04}.png")).unwrap();
-        let pix = img.into_luma8().into_raw();
+        let mut pix = img.into_luma8().into_raw();
+        let static_pix = pix.clone();
+        if real_i != 0 {
+            for k in 0..WIDTH*HEIGHT {
+                pix[k] ^= pixes.last().unwrap()[k];
+            }
+        }
+        pixes.push(static_pix);
 
         let mut res = 0;
         for x in (0..WIDTH).step_by(64) {
