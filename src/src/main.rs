@@ -212,7 +212,16 @@ fn tile_compute2(
 
 fn main() {
     let total_frames = 6572;
-    let frames: Vec<_> = (1..total_frames + 1).step_by(2).collect();
+    let frames: Vec<_> = (1..total_frames + 1).step_by(1 /*2*/).collect();
+
+    let mut frames_out = std::fs::File::create("frames.h").unwrap();
+    writeln!(
+        &mut frames_out,
+        "#define FRAMES {}\n#define FPS {}",
+        frames.len(),
+        frames.len() * 30 / total_frames
+    )
+    .unwrap();
 
     let mut map_4_3 = HashMap::<u16, usize>::new();
     let mut map_8_6 = HashMap::<u8, usize>::new();
@@ -290,7 +299,6 @@ fn main() {
                 }
             }
         }
-        println!("{:?}", bighuff[&res]);
         push_bits(&mut bitvec, &bighuff[&res], &mut idx);
 
         for x in (0..WIDTH).step_by(64).rev() {

@@ -13,8 +13,7 @@
 
 #define WIDTH 320
 #define HEIGHT 240
-#define FPS 15
-#define FRAMES 3286 // 6572 / 2
+#include "frames.h" // defines FPS and FRAMES
 
 #define LOOPED 1    // loop the animation
 #define SPEEDUP 1   // playback speed

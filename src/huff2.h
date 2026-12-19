@@ -21,9 +21,9 @@ return 13;
 } else {
 if (get_bit()) {
 if (get_bit()) {
-return 7;
-} else {
 return 14;
+} else {
+return 7;
 }
 } else {
 if (get_bit()) {

@@ -33,9 +33,9 @@ return 14;
 if (get_bit()) {
 if (get_bit()) {
 if (get_bit()) {
-return 4;
-} else {
 return 11;
+} else {
+return 4;
 }
 } else {
 if (get_bit()) {
@@ -44,12 +44,12 @@ return 7;
 } else {
 if (get_bit()) {
 if (get_bit()) {
-return 9;
+return 6;
 } else {
 return 15;
 }
 } else {
-return 6;
+return 9;
 }
 }
 } else {

@@ -29,7 +29,7 @@ return 11;
 if (get_bit()) {
 return 14;
 } else {
-return 13;
+return 4;
 }
 }
 }
@@ -37,7 +37,7 @@ return 13;
 if (get_bit()) {
 if (get_bit()) {
 if (get_bit()) {
-return 4;
+return 13;
 } else {
 return 2;
 }
