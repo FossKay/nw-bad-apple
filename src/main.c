@@ -18,6 +18,7 @@
 
 #define LOOPED 1    // loop the animation
 #define SPEEDUP 1   // playback speed
+#define SLOWDOWN 1
 
 const char eadk_app_name[]
 #if PLATFORM_DEVICE
@@ -61,6 +62,7 @@ uint8_t get_bit() {
 #include "huff3.h" // calls get_bit
 #include "huff4.h" // calls get_bit
 #include "huff5.h" // calls get_bit
+#include "huff6.h" // calls get_bit
 
 void draw_same_color(size_t x, size_t y, size_t sizex, size_t sizey) {
     eadk_display_push_rect_uniform(
@@ -111,9 +113,18 @@ void tile_compute(size_t tilex, size_t tiley, size_t sizex, size_t sizey) {
 }
 
 int draw_screen() {
-  for (size_t x=0;x<WIDTH;x+=64) {
-    for (size_t y=0;y<HEIGHT;y+=48) {
-      tile_compute(x, y, 64, 48);
+  uint32_t res = decode_huff_map_big();
+  // hacky af
+  for(size_t x=WIDTH-64;x+64;x-=64) {
+    for(size_t y=HEIGHT-48;y+48;y-=48) {
+      uint8_t bit = res & 1;
+      res >>= 1; // res /= 2
+      if(bit) {
+        // calls get_bit internally
+        draw_same_color(x, y, 64, 48);
+      } else {
+        tile_compute(x, y, 64, 48);
+      }
     }
   }
 
@@ -147,10 +158,11 @@ int main(int argc, char *argv[]) {
       frame_index++;
 
       uint64_t target_time = (1000*frame_index)/FPS;
-      uint64_t current_time = (eadk_timing_millis() - start) * SPEEDUP;
+      uint64_t current_time = (eadk_timing_millis() - start) / SLOWDOWN * SPEEDUP;
 
       if (current_time < target_time) {
         eadk_timing_msleep(target_time - current_time);
+        eadk_display_wait_for_vblank(); // reduce tearing
       }
     }
   } while (LOOPED);

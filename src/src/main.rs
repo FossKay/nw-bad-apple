@@ -103,31 +103,25 @@ fn tile_compute(
                     *map_4_3.entry(res2).or_default() += 1; // tile content
                 } else {
                     tile_compute(
-                        pix, map_4_3,
-                        map_8_6, map_16_12,
-                        map_32_24, map_64_48,
-                        est, new_x, new_y,
-                        halfsizex, halfsizey
+                        pix, map_4_3, map_8_6, map_16_12, map_32_24, map_64_48, est, new_x, new_y,
+                        halfsizex, halfsizey,
                     ); // recursion
                 }
             }
         }
     }
-    // TODO: 64x48 fill color flag
     *(match sizex {
         64 => map_64_48,
         32 => map_32_24,
         16 => map_16_12,
         8 => map_8_6,
-        _ => unreachable!()
-    }).entry(res).or_default() += 1; // sub-tiles mask
+        _ => unreachable!(),
+    })
+    .entry(res)
+    .or_default() += 1; // sub-tiles mask
 }
 
-fn push_bits(
-    vec: &mut bit_vec::BitVec,
-    data: &[u8],
-    idx: &mut usize,
-) {
+fn push_bits(vec: &mut bit_vec::BitVec, data: &[u8], idx: &mut usize) {
     for d in data {
         vec.set(*idx, *d != 0);
         *idx += 1;
@@ -163,13 +157,19 @@ fn tile_compute2(
             }
         }
     }
-    push_bits(bitvec, &(match sizex {
-        64 => h6448,
-        32 => h3224,
-        16 => h1612,
-        8 => h86,
-        _ => unreachable!(),
-    }).get(&res).unwrap(), idx);
+    push_bits(
+        bitvec,
+        &(match sizex {
+            64 => h6448,
+            32 => h3224,
+            16 => h1612,
+            8 => h86,
+            _ => unreachable!(),
+        })
+        .get(&res)
+        .unwrap(),
+        idx,
+    );
 
     // recursion + push additional info
     for x in (0..2).rev() {
@@ -201,9 +201,8 @@ fn tile_compute2(
                     push_bits(bitvec, &h43[&res2], idx); // tile content
                 } else {
                     tile_compute2(
-                        pix, idx, bitvec,
-                        h43, h86, h1612, h3224, h6448,
-                        newx, newy, halfsizex, halfsizey,
+                        pix, idx, bitvec, h43, h86, h1612, h3224, h6448, newx, newy, halfsizex,
+                        halfsizey,
                     )
                 }
             }
@@ -260,10 +259,14 @@ fn main() {
 
     let (est1, h43) = huffman_code::<u16>(&map_4_3, "uint16_t", "decode_huff_map_4_3", "huff.h");
     let (est2, h86) = huffman_code::<u8>(&map_8_6, "uint8_t", "decode_huff_map_8_6", "huff2.h");
-    let (est3, h1612) = huffman_code::<u8>(&map_16_12, "uint8_t", "decode_huff_map_16_12", "huff3.h");
-    let (est4, h3224) = huffman_code::<u8>(&map_32_24, "uint8_t", "decode_huff_map_32_24", "huff4.h");
-    let (est5, h6448) = huffman_code::<u8>(&map_64_48, "uint8_t", "decode_huff_map_64_48", "huff5.h");
-    let (est6, bighuff) = huffman_code::<u32>(&bigmap, "uint32_t", "decode_huff_map_64_48", "huff5.h");
+    let (est3, h1612) =
+        huffman_code::<u8>(&map_16_12, "uint8_t", "decode_huff_map_16_12", "huff3.h");
+    let (est4, h3224) =
+        huffman_code::<u8>(&map_32_24, "uint8_t", "decode_huff_map_32_24", "huff4.h");
+    let (est5, h6448) =
+        huffman_code::<u8>(&map_64_48, "uint8_t", "decode_huff_map_64_48", "huff5.h");
+    let (est6, bighuff) =
+        huffman_code::<u32>(&bigmap, "uint32_t", "decode_huff_map_big", "huff6.h");
 
     estimate += est1 + est2 + est3 + est4 + est5 + est6;
 
@@ -271,7 +274,7 @@ fn main() {
 
     let mut bitvec = bit_vec::BitVec::from_elem(estimate, false);
     let mut idx = 0usize;
-    
+
     for (_real_i, i) in frames.iter().enumerate() {
         // screen is 320x240:
         // 4x3/8x6/16x12/32x24/64x48
@@ -287,18 +290,31 @@ fn main() {
                 }
             }
         }
+        println!("{:?}", bighuff[&res]);
         push_bits(&mut bitvec, &bighuff[&res], &mut idx);
 
-        for x in (0..WIDTH).step_by(64) {
-            for y in (0..HEIGHT).step_by(48) {
-                if tile_same_color(&pix, x, y, 64, 48) {
+        for x in (0..WIDTH).step_by(64).rev() {
+            for y in (0..HEIGHT).step_by(48).rev() {
+                let bit = res & 1;
+                res >>= 1; // res /= 2
+                if bit == 1 {
+                    // push color of tile
                     bitvec.set(idx, pix[y * WIDTH + x] == 255);
                     idx += 1;
                 } else {
                     tile_compute2(
-                        &pix, &mut idx, &mut bitvec,
-                        &h43, &h86, &h1612, &h3224, &h6448,
-                        x, y, 64, 48
+                        &pix,
+                        &mut idx,
+                        &mut bitvec,
+                        &h43,
+                        &h86,
+                        &h1612,
+                        &h3224,
+                        &h6448,
+                        x,
+                        y,
+                        64,
+                        48,
                     )
                 }
             }
