@@ -212,7 +212,8 @@ fn tile_compute2(
 
 fn main() {
     let total_frames = 6572;
-    let frames: Vec<_> = (1..total_frames + 1).step_by(1 /*2*/).collect();
+    let mut frames: Vec<_> = (1..total_frames + 1).collect();
+    frames.retain(|&x| x%30!=0);
 
     let mut frames_out = std::fs::File::create("frames.h").unwrap();
     writeln!(
