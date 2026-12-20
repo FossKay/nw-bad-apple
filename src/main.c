@@ -4,10 +4,10 @@
 #define HEIGHT 240
 #include "frames.h" // defines FPS and FRAMES
 
-#define LOOPED 1    // loop the animation
-#define SPEEDUP 1   // playback speed
+#define LOOPED   1 // loop the animation
+#define SPEEDUP  1 // playback speed
 #define SLOWDOWN 1
-#define LYRICS 1
+#define LYRICS   0
 
 const char eadk_app_name[]
 #if PLATFORM_DEVICE
@@ -121,7 +121,9 @@ int main(int argc, char *argv[]) {
     frame_index = 0;
     read_index = 0;
     start = eadk_timing_millis();
+#if LYRICS
     lrc_line = lyrics;
+#endif
 
     // iterate over each byte from input
     eadk_display_wait_for_vblank(); // no tearing on 1st frame
