@@ -212,7 +212,7 @@ fn tile_compute2(
 
 fn main() {
     let total_frames = 6572;
-    let mut frames: Vec<_> = (1..total_frames + 1).collect();
+    let /*mut*/ frames: Vec<_> = (1..total_frames + 1).collect();
     //frames.retain(|&x| x%30!=0);
     let fps = 30;
 
@@ -231,7 +231,6 @@ fn main() {
     let mut map_32_24 = HashMap::<u8, usize>::new();
     let mut map_64_48 = HashMap::<u8, usize>::new();
     // 5x5 = u25
-    let mut bigmap = HashMap::<u32, usize>::new();
 
     let mut estimate: usize = 0;
 
@@ -241,12 +240,9 @@ fn main() {
         let img = image::open(format!("frames2/frame{i:04}.png")).unwrap();
         let pix = img.into_luma8().into_raw();
 
-        let mut res = 0;
         for x in (0..WIDTH).step_by(64) {
             for y in (0..HEIGHT).step_by(48) {
-                res <<= 1;
                 if tile_same_color(&pix, x, y, 64, 48) {
-                    res |= 1;
                     estimate += 1;
                 } else {
                     tile_compute(
@@ -265,7 +261,7 @@ fn main() {
                 }
             }
         }
-        *bigmap.entry(res).or_default() += 1;
+        estimate += 25;
     }
 
     let (est1, h43) = huffman_code::<u16>(&map_4_3, "uint16_t", "decode_huff_map_4_3", "huff.h");
@@ -276,10 +272,8 @@ fn main() {
         huffman_code::<u8>(&map_32_24, "uint8_t", "decode_huff_map_32_24", "huff4.h");
     let (est5, h6448) =
         huffman_code::<u8>(&map_64_48, "uint8_t", "decode_huff_map_64_48", "huff5.h");
-    let (est6, bighuff) =
-        huffman_code::<u32>(&bigmap, "uint32_t", "decode_huff_map_big", "huff6.h");
 
-    estimate += est1 + est2 + est3 + est4 + est5 + est6;
+    estimate += est1 + est2 + est3 + est4 + est5;
 
     println!("Estimated size: {estimate}");
 
@@ -292,22 +286,12 @@ fn main() {
         let img = image::open(format!("frames2/frame{i:04}.png")).unwrap();
         let pix = img.into_luma8().into_raw();
 
-        let mut res = 0;
         for x in (0..WIDTH).step_by(64) {
             for y in (0..HEIGHT).step_by(48) {
-                res <<= 1;
-                if tile_same_color(&pix, x, y, 64, 48) {
-                    res |= 1;
-                }
-            }
-        }
-        push_bits(&mut bitvec, &bighuff[&res], &mut idx);
-
-        for x in (0..WIDTH).step_by(64).rev() {
-            for y in (0..HEIGHT).step_by(48).rev() {
-                let bit = res & 1;
-                res >>= 1; // res /= 2
-                if bit == 1 {
+                let same_color = tile_same_color(&pix, x, y, 64, 48);
+                bitvec.set(idx, same_color);
+                idx+=1;
+                if same_color {
                     // push color of tile
                     bitvec.set(idx, pix[y * WIDTH + x] == 255);
                     idx += 1;

@@ -38,7 +38,6 @@ uint8_t get_bit() {
 #include "huff3.h" // calls get_bit
 #include "huff4.h" // calls get_bit
 #include "huff5.h" // calls get_bit
-#include "huff6.h" // calls get_bit
 
 void draw_same_color(size_t x, size_t y, size_t sizex, size_t sizey) {
     eadk_display_push_rect_uniform(
@@ -89,13 +88,9 @@ void tile_compute(size_t tilex, size_t tiley, size_t sizex, size_t sizey) {
 }
 
 void draw_screen() {
-  uint32_t res = decode_huff_map_big();
-  // hacky af
-  for(size_t x=WIDTH-64;x+64;x-=64) {
-    for(size_t y=HEIGHT-48;y+48;y-=48) {
-      uint8_t bit = res & 1;
-      res >>= 1; // res /= 2
-      if(bit) {
+  for(size_t x=0;x<WIDTH;x+=64) {
+    for(size_t y=0;y<HEIGHT;y+=48) {
+      if(get_bit()) {
         // calls get_bit internally
         draw_same_color(x, y, 64, 48);
       } else {
