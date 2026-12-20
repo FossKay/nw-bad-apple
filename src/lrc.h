@@ -24,6 +24,7 @@ struct lrc lyrics[] = {
   { 101500, "hito no koto nado shiri mo shinai wa" },
   { 104960, "kon'na watashi mo kawareru nonara" },
   { 108930, "moshi kawareru no nara shiro ni naru" },
+  { 112000, "" },
   { 126510, "nagare teku toki no naka de demo" },
   { 129720, "kedaru-sa ga hora guruguru mawatte" },
   { 133180, "watashi kara hanareru kokoro mo" },
@@ -48,5 +49,6 @@ struct lrc lyrics[] = {
   { 198950, "subete no koto mo mada shiranai no" },
   { 202400, "omoi mabuta o aketa nonaraba" },
   { 206130, "subete kowasu nonara kuro ni nare!" },
+  { 210000, "" },
   { 239990, "" },
 };

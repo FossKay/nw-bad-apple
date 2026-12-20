@@ -7,6 +7,7 @@
 #define LOOPED 1    // loop the animation
 #define SPEEDUP 1   // playback speed
 #define SLOWDOWN 1
+#define LYRICS 1
 
 const char eadk_app_name[]
 #if PLATFORM_DEVICE
@@ -38,6 +39,16 @@ uint8_t get_bit() {
 #include "huff3.h" // calls get_bit
 #include "huff4.h" // calls get_bit
 #include "huff5.h" // calls get_bit
+
+#if LYRICS
+struct lrc {
+  uint64_t time;
+  char* content;
+};
+
+#include "lrc.h"
+struct lrc *lrc_line;
+#endif
 
 void draw_same_color(size_t x, size_t y, size_t sizex, size_t sizey) {
     eadk_display_push_rect_uniform(
@@ -110,6 +121,7 @@ int main(int argc, char *argv[]) {
     frame_index = 0;
     read_index = 0;
     start = eadk_timing_millis();
+    lrc_line = lyrics;
 
     // iterate over each byte from input
     eadk_display_wait_for_vblank(); // no tearing on 1st frame
@@ -125,6 +137,13 @@ int main(int argc, char *argv[]) {
 
       uint64_t target_time = (1000*frame_index)/FPS;
       uint64_t current_time = (eadk_timing_millis() - start) / SLOWDOWN * SPEEDUP;
+
+#if LYRICS
+      if (target_time >= (lrc_line+1)->time) {
+        lrc_line++;
+      }
+      eadk_display_draw_string(lrc_line->content, (eadk_point_t){0,0}, 0, (eadk_color_t)(0x0000), (eadk_color_t)(0xFFFF));
+#endif
 
       if (current_time < target_time) {
         eadk_timing_msleep(target_time - current_time);
