@@ -1,10 +1,4 @@
-#include <stddef.h>
 #include "eadk.h"
-#include <stdbool.h>
-#include <stdint.h>
-#include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
 
 #define WIDTH 320
 #define HEIGHT 240
@@ -28,14 +22,8 @@ const uint32_t eadk_api_level
 
 uint32_t read_index;   // bit of external data we're reading
 uint16_t frame_index;  // which frame we're on
-eadk_color_t *tile4_3; // pointer to 4x3 tiles
+eadk_color_t tile4_3[12]; // pointer to 4x3 tiles
 uint64_t start;        // first frame timing
-
-uint8_t check_back() {
-  // handle back navigation
-  eadk_keyboard_state_t keyboard = eadk_keyboard_scan();
-  return eadk_keyboard_key_down(keyboard, eadk_key_back);
-}
 
 uint8_t get_bit() {
   uint8_t bit = (
@@ -121,7 +109,6 @@ int main(int argc, char *argv[]) {
   // define screen region and allocate space for pixel data
   // apps have access to ONLY 150KB OF HEAP (what?!)
   // we need to handle screen drawing in two steps
-  tile4_3 = (eadk_color_t *)malloc(4 * 3 * sizeof(eadk_color_t));
   size_t tile32_24 = 32 * 24 * sizeof(eadk_color_t);
 
   do {
@@ -130,14 +117,14 @@ int main(int argc, char *argv[]) {
     start = eadk_timing_millis();
 
     // iterate over each byte from input
+    eadk_display_wait_for_vblank(); // no tearing on 1st frame
     while (frame_index < FRAMES) {
-      if (check_back()) {
+      if (eadk_keyboard_key_down(eadk_keyboard_scan(), eadk_key_back)) {
         return 1;
       }
 
       // draw till next frame
       draw_screen();
-
       // handle progress bar
       frame_index++;
 

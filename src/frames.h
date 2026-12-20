@@ -1,2 +1,2 @@
-#define FRAMES 6353
-#define FPS 29
+#define FRAMES 6572
+#define FPS 30

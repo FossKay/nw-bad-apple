@@ -213,14 +213,15 @@ fn tile_compute2(
 fn main() {
     let total_frames = 6572;
     let mut frames: Vec<_> = (1..total_frames + 1).collect();
-    frames.retain(|&x| x%30!=0);
+    //frames.retain(|&x| x%30!=0);
+    let fps = 30;
 
     let mut frames_out = std::fs::File::create("frames.h").unwrap();
     writeln!(
         &mut frames_out,
         "#define FRAMES {}\n#define FPS {}",
         frames.len(),
-        frames.len() * 30 / total_frames
+        fps,
     )
     .unwrap();
 
